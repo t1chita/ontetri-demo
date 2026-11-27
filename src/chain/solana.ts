@@ -1,0 +1,61 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import bs58 from "bs58";
+import { config } from "../config.js";
+
+export interface ChainTransfer {
+  signature: string;
+  explorerUrl: string;
+  mode: "devnet" | "simulated";
+}
+
+/** Test euro token: 6 decimals like Circle's EURC. Created by `npm run solana:setup`. */
+export const TOKEN_DECIMALS = 6;
+const stateFile = () => path.join(config.dataDir, "solana.json");
+
+export interface SolanaState {
+  mint: string;
+  company: number[]; // secret key of OnTetri's company wallet
+  exchange: string; // public key of the (simulated) Georgian exchange wallet
+}
+
+export function loadSolanaState(): SolanaState | null {
+  const f = stateFile();
+  return fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, "utf8")) as SolanaState) : null;
+}
+
+export function saveSolanaState(s: SolanaState) {
+  fs.mkdirSync(config.dataDir, { recursive: true });
+  fs.writeFileSync(stateFile(), JSON.stringify(s, null, 2));
+}
+
+/**
+ * Moves `amountCents` worth of test euro token from OnTetri's wallet to the exchange's wallet.
+ * One euro cent = 10,000 base units (6 decimals).
+ */
+export async function sendToExchange(amountCents: number): Promise<ChainTransfer> {
+  if (config.solanaMode === "simulated") {
+    const signature = bs58.encode(crypto.randomBytes(64));
+    return { signature, explorerUrl: "", mode: "simulated" };
+  }
+  const state = loadSolanaState();
+  if (!state) throw new Error("Solana not set up. Run: npm run solana:setup");
+
+  const web3 = await import("@solana/web3.js");
+  const spl = await import("@solana/spl-token");
+  const connection = new web3.Connection(config.solanaRpcUrl, "confirmed");
+  const company = web3.Keypair.fromSecretKey(Uint8Array.from(state.company));
+  const mint = new web3.PublicKey(state.mint);
+  const exchange = new web3.PublicKey(state.exchange);
+
+  const from = await spl.getOrCreateAssociatedTokenAccount(connection, company, mint, company.publicKey);
+  const to = await spl.getOrCreateAssociatedTokenAccount(connection, company, mint, exchange);
+  const units = BigInt(amountCents) * 10n ** BigInt(TOKEN_DECIMALS - 2);
+  const signature = await spl.transfer(connection, company, from.address, to.address, company, units);
+  return {
+    signature,
+    explorerUrl: `https://explorer.solana.com/tx/${signature}?cluster=devnet`,
+    mode: "devnet",
+  };
+}

@@ -1,0 +1,69 @@
+import "dotenv/config";
+
+function num(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) throw new Error(`${name} must be a number, got "${raw}"`);
+  return n;
+}
+
+/**
+ * Stripe runs only with TEST keys. A live key stops the server: this demo must never take real money.
+ * Without keys the pay page uses the built-in simulated card flow.
+ */
+export function stripeConfig(env: NodeJS.ProcessEnv = process.env) {
+  const publishableKey = env.STRIPE_PUBLISHABLE_KEY || "";
+  const secretKey = env.STRIPE_SECRET_KEY || "";
+  const webhookSecret = env.STRIPE_WEBHOOK_SECRET || "";
+  if (!publishableKey && !secretKey) return { enabled: false as const, publishableKey, secretKey, webhookSecret };
+  if (!publishableKey.startsWith("pk_test_") || !(secretKey.startsWith("sk_test_") || secretKey.startsWith("rk_test_"))) {
+    throw new Error("Stripe keys must both be TEST keys (pk_test_… and sk_test_…). Live keys are refused in this demo.");
+  }
+  return { enabled: true as const, publishableKey, secretKey, webhookSecret };
+}
+
+export type LlmProvider = "groq" | "claude" | "rules";
+
+/** LLM_PROVIDER wins if valid; otherwise Groq if its key is set, then Claude, then the offline rule parser. */
+export function pickProvider(explicit?: string, groqKey?: string, anthropicKey?: string): LlmProvider {
+  const p = (explicit || "").trim().toLowerCase();
+  if (p === "groq" || p === "claude" || p === "rules") return p;
+  if (p) console.warn(`Unknown LLM_PROVIDER "${explicit}", choosing automatically`);
+  if (groqKey) return "groq";
+  if (anthropicKey) return "claude";
+  return "rules";
+}
+
+export const config = {
+  port: num("PORT", 3000),
+  publicUrl: (process.env.PUBLIC_URL || "http://localhost:3000").replace(/\/$/, ""),
+  feePercent: num("FEE_PERCENT", 1.0),
+  feeMinEur: num("FEE_MIN_EUR", 1.0),
+  quoteTtlMinutes: num("QUOTE_TTL_MINUTES", 10),
+  /** Per-transfer limits in euros, enforced in code (never by the AI). */
+  maxTransferEur: num("MAX_TRANSFER_EUR", 1000),
+  minTransferEur: num("MIN_TRANSFER_EUR", 10),
+  fallbackEurGel: num("FALLBACK_EUR_GEL", 3.1),
+  anthropicKey: process.env.ANTHROPIC_API_KEY || "",
+  claudeModel: process.env.CLAUDE_MODEL || "claude-opus-5-5",
+  groqKey: process.env.GROQ_API_KEY || "",
+  groqModel: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+  llmProvider: pickProvider(process.env.LLM_PROVIDER, process.env.GROQ_API_KEY, process.env.ANTHROPIC_API_KEY),
+  solanaMode: (process.env.SOLANA_MODE === "devnet" ? "devnet" : "simulated") as "devnet" | "simulated",
+  solanaRpcUrl: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
+  stripe: stripeConfig(),
+  /** How long a payment link works. The rate lock inside it is quoteTtlMinutes and can be refreshed within this window. */
+  payLinkTtlMinutes: num("PAY_LINK_TTL_MINUTES", 30),
+  whatsapp: {
+    enabled: process.env.WHATSAPP_ENABLED === "true",
+    token: process.env.WHATSAPP_TOKEN || "",
+    phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || "",
+    verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || "",
+    /** The bot's number for "back to WhatsApp" links, digits only (wa.me format). */
+    displayNumber: (process.env.WHATSAPP_DISPLAY_NUMBER || "15551504423").replace(/\D/g, ""),
+  },
+  dataDir: process.env.DATA_DIR || ".data",
+  /** Pause between pipeline steps so the demo audience can follow along. */
+  pipelineDelayMs: num("PIPELINE_DELAY_MS", 1200),
+};

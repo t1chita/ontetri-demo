@@ -1,0 +1,105 @@
+import { Quote } from "./domain/fees.js";
+import { formatAmount, formatEur, formatGel } from "./domain/money.js";
+import { config } from "./config.js";
+import { OrderStatus } from "./domain/order.js";
+import { dat, erg, first, forName, gen } from "./names.js";
+
+/**
+ * All user-facing chat text, in Georgian. Names are declined only through the helpers
+ * in names.ts (gen/dat/forName/erg); never hand-write a case ending onto a name.
+ * Full name on first mention (the phone question), first name after that (first()).
+ */
+/** Example hint on its own last line, in WhatsApp italics (the closest WhatsApp has to faded hint text). */
+const ex = (example: string) => `\n_მაგ.: ${example}_`;
+
+export const ka = {
+  welcome:
+    "გამარჯობა! მე OnTetri ვარ — ფულს გაგიგზავნით საქართველოში, რიგის გარეშე.\nმომწერეთ, რამდენს და ვის უგზავნით." +
+    ex("300 ევრო გოჩა ბაინდურაძეს"),
+  askAmount: "რამდენის გაგზავნა გსურთ?" + ex("300 ევრო ან 900 ლარი"),
+  askRecipient: "ვის უგზავნით? მომწერეთ მიმღების სახელი და გვარი." + ex("გოჩა ბაინდურაძე"),
+  askRecipientPhone: (name: string, amount?: string) => {
+    // Full name in the first sentence, first name after it. Without an amount line, the question is the first mention.
+    const later = amount ? first(name) : name;
+    return (
+      (amount ? `კარგი, ${amount} ${forName(name)}. ` : "") +
+      `მომწერეთ ${gen(later)} ტელეფონის ნომერი. ბარათს ან IBAN-ს ${first(name)} თავად დაამატებს — თქვენ არაფერი გჭირდებათ.` +
+      ex("599 12 34 56")
+    );
+  },
+  amountTooHigh: () => `ერთ გადარიცხვაზე მაქსიმუმ ${formatEur(Math.round(config.maxTransferEur * 100))} შეგიძლიათ. რამდენი გავაგზავნოთ?` + ex("500 ევრო"),
+  gelTooHigh: (gelCents: number, eurCents: number) =>
+    `${formatGel(gelCents)} ≈ ${formatEur(eurCents)} — ერთ გადარიცხვაზე ლიმიტი ${formatEur(Math.round(config.maxTransferEur * 100))}-მდეა. რამდენი გავაგზავნოთ?` + ex("900 ლარი"),
+  gelTooLow: (gelCents: number, eurCents: number) =>
+    `${formatGel(gelCents)} ≈ ${formatEur(eurCents)} — მინიმალური თანხაა ${formatEur(Math.round(config.minTransferEur * 100))}. რამდენი გავაგზავნოთ?` + ex("100 ლარი"),
+  amountTooLow: () => `მინიმალური თანხაა ${formatEur(Math.round(config.minTransferEur * 100))}. რამდენი გავაგზავნოთ?` + ex("100 ევრო"),
+  askCurrency: (name: string) => `${first(name)} თანხას ლარში მიიღებს თუ ევროში?` + ex("ლარი"),
+  onlyGeorgia: "ჯერჯერობით ვგზავნით მხოლოდ საქართველოში.",
+  quote: (q: Quote, name: string) => {
+    if (q.fixedPayout && q.rate) {
+      // Sender asked for an exact lari amount: lead with what the recipient gets.
+      return [
+        "გადაამოწმეთ:",
+        `• ${name} მიიღებს: ${formatGel(q.payoutCents)}`,
+        `• კურსი: 1 € = ${q.rate.toFixed(4)} ₾ (ეროვნული ბანკის კურსი, დანამატის გარეშე)`,
+        `• თქვენ იხდით: ${formatEur(q.amountCents)} + საკომისიო ${formatEur(q.feeCents)} (${config.feePercent}%)`,
+        `• სულ გადასახდელი: ${formatEur(q.totalCents)}`,
+        `ფასი ფიქსირებულია ${config.quoteTtlMinutes} წუთით.`,
+      ].join("\n");
+    }
+    const lines = [
+      "გადაამოწმეთ:",
+      `• გზავნით: ${formatEur(q.amountCents)}`,
+      `• საკომისიო: ${formatEur(q.feeCents)} (${config.feePercent}%)`,
+      `• სულ გადასახდელი: ${formatEur(q.totalCents)}`,
+    ];
+    if (q.payoutCurrency === "GEL" && q.rate) {
+      lines.push(`• კურსი: 1 € = ${q.rate.toFixed(4)} ₾ (ეროვნული ბანკის კურსი, დანამატის გარეშე)`);
+    }
+    lines.push(`• ${name} მიიღებს: ${formatAmount(q.payoutCents, q.payoutCurrency)}`);
+    lines.push(`ფასი ფიქსირებულია ${config.quoteTtlMinutes} წუთით.`);
+    return lines.join("\n");
+  },
+  payLink: "გადაიხადეთ დაცულ გვერდზე. ბარათის მონაცემებს ჩატში არასდროს გთხოვთ.",
+  payLinkAgain: "აი, ახალი ბმული. თუ კურსი შეიცვალა, გვერდზე განახლებულ ფასს ნახავთ.",
+  payLinkReturning: (card: string) => `გადაიხადეთ ერთი შეხებით — შენახული ბარათით ${card}. ბმული მოქმედებს ${config.payLinkTtlMinutes} წუთი.`,
+  expired: "ფასის ვადა ამოიწურა. აი, განახლებული ფასი:",
+  cancelled: "კარგი, გავაუქმე. როცა მზად იქნებით, მომწერეთ.",
+  nothingToRepeat: "ჯერ არცერთი გადარიცხვა არ გაქვთ. მომწერეთ, რამდენს და ვის უგზავნით." + ex("300 ევრო გოჩა ბაინდურაძეს"),
+  paidSender: "✓ გადახდა მიღებულია. ფული გზაშია — წუთებში ჩაირიცხება.",
+  waitingForDetailsSender: (name: string) =>
+    `ფული მზად არის. ველოდებით, რომ ${first(name)} ბარათს დაამატებს — შევახსენეთ.`,
+  paidOutSender: (name: string, amount: string, masked: string) =>
+    `${dat(first(name))} ჩაერიცხა ${amount} (${masked}). ველოდებით დადასტურებას.`,
+  confirmedSender: (name: string) =>
+    `✓ ${erg(first(name))} დაადასტურა: „მივიღე“. გადარიცხვა დასრულებულია.\nშემდეგ ჯერზე უბრალოდ მომწერეთ „იგივე“.`,
+  refundedSender: "ბოდიში, გადარიცხვა ვერ შესრულდა. თანხა სრულად დაგიბრუნდებათ 24 საათში.",
+  inviteRecipient: (name: string, sender: string) =>
+    `გამარჯობა, ${first(name)}! ${sender} ფულს გიგზავნის OnTetri-ით.\nერთხელ დაამატეთ თქვენი ბარათი ან IBAN და თანხა პირდაპირ ჩაგერიცხებათ.`,
+  reminderRecipient: (sender: string) =>
+    `შეგახსენებთ: ${sender} ფულს გიგზავნის. დაამატეთ ბარათი ან IBAN, რომ ჩაგერიცხოთ.`,
+  paidOutRecipient: (amount: string, sender: string, masked: string) =>
+    `გადმოგერიცხათ ${amount}. გამგზავნი: ${sender}.\nთანხა უკვე თქვენს ანგარიშზეა (${masked}).`,
+  thanksRecipient: "მადლობა! გამგზავნს ვაცნობეთ.",
+  recipientHelp: "აქ მიიღებთ შეტყობინებას, როცა ფული ჩაგერიცხებათ. თანხის მიღების შემდეგ დააჭირეთ „მივიღე“.",
+  help:
+    "OnTetri: ფულს აგზავნით WhatsApp-იდან, იხდით ბარათით დაცულ გვერდზე, ოჯახს კი თანხა წუთებში ერიცხება ბარათზე.\n" +
+    `საკომისიო: ${config.feePercent}% (მინ. ${formatEur(Math.round(config.feeMinEur * 100))}). კურსი: ეროვნული ბანკის, დანამატის გარეშე.\n` +
+    "ადამიანთან საუბარი გსურთ? დაწერეთ „ოპერატორი“.",
+  operator: "ოპერატორს შევატყობინე — მალე მოგწერთ ქართულად.",
+  notUnderstood: "ვერ გავიგე. მომწერეთ, რამდენს და ვის უგზავნით." + ex("300 ევრო გოჩა ბაინდურაძეს"),
+  status: (label: string) => `თქვენი ბოლო გადარიცხვა: ${label}`,
+  noOrders: "ჯერ გადარიცხვა არ გაქვთ.",
+};
+
+export const statusKa: Record<OrderStatus, string> = {
+  awaiting_payment: "ველოდებით გადახდას",
+  paid: "გადახდილია",
+  on_chain: "გზაშია",
+  exchanged: "გზაშია",
+  waiting_for_recipient_details: "ველოდებით მიმღების ბარათს",
+  paid_out: "ჩაირიცხა",
+  confirmed: "მიმღებმა დაადასტურა ✓",
+  cancelled: "გაუქმებულია",
+  refunded: "თანხა დაბრუნებულია",
+};

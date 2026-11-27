@@ -1,0 +1,8 @@
+node_modules
+.env
+.data
+.data-test
+.archive-*
+.bin
+.DS_Store
+*.backup.json

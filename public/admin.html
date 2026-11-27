@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnTetri Behind the Scenes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/static/styles.css">
+<style>
+  main { max-width: 1200px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 18px; }
+  .settings { display: flex; flex-wrap: wrap; gap: 10px; }
+  .settings .pill { font-size: 13px; padding: 5px 12px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .orders { display: grid; gap: 14px; }
+  .order-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .order-head b { font-size: 17px; }
+  .flow { display: flex; gap: 0; overflow-x: auto; margin-bottom: 14px; }
+  .stage { flex: 1; min-width: 120px; text-align: center; font-size: 12px; color: var(--muted); position: relative; padding-top: 22px; }
+  .stage::before { content: ""; position: absolute; top: 8px; left: 0; right: 0; height: 3px; background: var(--line); }
+  .stage .dot { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); width: 15px; height: 15px; border-radius: 50%; background: var(--white); border: 3px solid var(--line); }
+  .stage.done { color: var(--ink); font-weight: 600; }
+  .stage.done::before, .stage.done .dot { background: var(--deep); border-color: var(--deep); }
+  .stage.now .dot { background: var(--cyan); border-color: var(--deep); }
+  .events { font-size: 13px; display: grid; gap: 4px; }
+  .events div { display: grid; grid-template-columns: 80px 1fr; gap: 8px; }
+  .events time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  .tablewrap { overflow-x: auto; }
+  .empty { color: var(--muted); }
+  code { font-size: 12px; background: var(--glacier); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="brand">On<span>Tetri</span> · behind the scenes</div><div class="spacer"></div><a href="/simulator" target="_blank" rel="noopener">Chat simulator <svg class="ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a></div>
+<main>
+  <div class="settings" id="settings"></div>
+  <div class="cols">
+    <section><h2>Transfers</h2><div class="orders" id="orders"><p class="empty">No transfers yet. Send one from the chat simulator.</p></div></section>
+    <section class="card"><h2>Ledger <span id="balanced"></span></h2>
+      <p class="muted" style="font-size:13px;margin-top:-6px">Every cent as a debit and a credit. Balances must sum to zero.</p>
+      <div class="tablewrap"><table id="balances"></table></div>
+      <h2 style="margin-top:18px">Entries</h2>
+      <div class="tablewrap"><table id="ledger"></table></div>
+    </section>
+  </div>
+</main>
+<script>
+const eur = c => "€" + (c / 100).toFixed(2);
+const amt = (c, cur) => cur === "EUR" ? eur(c) : (c / 100).toFixed(2) + " ₾";
+const flow = [
+  ["awaiting_payment", "Price confirmed in chat"],
+  ["paid", "Card paid (on-ramp)"],
+  ["on_chain", "EURC on Solana"],
+  ["exchanged", "Georgian exchange"],
+  ["paid_out", "Paid to card"],
+  ["confirmed", "Recipient confirmed"],
+];
+const order = flow.map(f => f[0]);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function stageIndex(status) {
+  if (status === "waiting_for_recipient_details") return order.indexOf("exchanged");
+  return order.indexOf(status);
+}
+
+function renderOrder(o) {
+  const idx = stageIndex(o.status);
+  const pillClass = o.status === "confirmed" || o.status === "paid_out" ? "ok" : o.status === "refunded" || o.status === "cancelled" ? "bad" : o.status === "waiting_for_recipient_details" ? "warn" : "";
+  const q = o.quote;
+  return `<article class="card">
+    <div class="order-head">
+      <div><b>${esc(o.sender)} → ${esc(o.recipient)}</b> · ${eur(q.amountCents)} → ${amt(q.payoutCents, q.payoutCurrency)}</div>
+      <span class="pill ${pillClass}">${esc(o.statusLabel)}</span>
+    </div>
+    <div class="flow">${flow.map(([s, label], i) => `<div class="stage ${i <= idx ? "done" : ""} ${i === idx ? "now" : ""}"><span class="dot"></span>${label}</div>`).join("")}</div>
+    <div class="events">${o.events.map(e => `<div><time>${new Date(e.at).toLocaleTimeString()}</time><span>${esc(e.note)}${e.link ? ` · <a href="${esc(e.link)}" target="_blank" rel="noopener">view on Solana Explorer <svg class="ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>` : ""}</span></div>`).join("")}</div>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">Fee ${eur(q.feeCents)} · total paid ${eur(q.totalCents)} · ${q.rate ? `rate ${q.rate.toFixed(4)} (${esc(q.rateSource)})` : "no conversion"}${o.chainTx ? ` · tx <code>${esc(o.chainTx.signature.slice(0, 20))}…</code> (${o.chainTx.mode})` : ""}${o.payoutRef ? ` · payout ${esc(o.payoutRef)}` : ""}</p>
+  </article>`;
+}
+
+async function refresh() {
+  const s = await (await fetch("/api/admin/state")).json();
+  settings.innerHTML = [
+    `AI: ${s.settings.ai}`, `Solana: ${s.settings.solana}`, `WhatsApp: ${s.settings.whatsapp}`,
+    `Fee: ${s.settings.feePercent}%`, `EUR/GEL ${s.settings.rate.eurGel.toFixed(4)} · ${s.settings.rate.source}`,
+  ].map(t => `<span class="pill">${esc(t)}</span>`).join("");
+  orders.innerHTML = s.orders.length ? s.orders.map(renderOrder).join("") : `<p class="empty">No transfers yet. Send one from the chat simulator.</p>`;
+  balanced.innerHTML = s.ledgerBalanced ? `<span class="pill ok">balanced</span>` : `<span class="pill bad">NOT balanced</span>`;
+  balances.innerHTML = `<tr><th>Account</th><th class="num">Balance</th></tr>` +
+    Object.entries(s.balances).map(([a, v]) => `<tr><td>${a}</td><td class="num">${eur(v)}</td></tr>`).join("");
+  ledger.innerHTML = `<tr><th>#</th><th>Memo</th><th>Debit</th><th>Credit</th><th class="num">Amount</th></tr>` +
+    (s.ledger.slice().reverse().map(e => `<tr><td>${e.id}</td><td>${esc(e.memo)}</td><td>${e.debit}</td><td>${e.credit}</td><td class="num">${eur(e.amountCents)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No entries yet</td></tr>`);
+}
+
+const es = new EventSource("/api/events");
+es.addEventListener("order", refresh);
+es.addEventListener("reset", refresh);
+refresh();
+</script>
+</body>
+</html>

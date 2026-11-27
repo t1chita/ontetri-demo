@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnTetri Add Card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/static/styles.css">
+<style>
+  main { max-width: 460px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 16px; }
+  h1 { font-size: 22px; margin: 0 0 8px; text-wrap: balance; }
+  .hint { background: var(--glacier); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--deep); margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="brand">On<span>Tetri</span></div></div>
+<main id="app"><div class="card">იტვირთება…</div></main>
+<script>
+const token = location.pathname.split("/").pop();
+const app = document.getElementById("app");
+async function load() {
+  const res = await fetch(`/api/recipients/${token}`);
+  const r = await res.json();
+  if (!res.ok) { app.innerHTML = `<div class="card">${r.error}</div>`; return; }
+  if (r.payout) { app.innerHTML = `<div class="card"><h1><svg class="ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg> მზად არის, ${r.name}!</h1><p>თანხა ჩაგერიცხებათ: ${r.payout.bank} ${r.payout.masked}</p><p class="muted">შეგიძლიათ დახუროთ ეს გვერდი და დაბრუნდეთ WhatsApp-ში.</p></div>`; return; }
+  app.innerHTML = `<form class="card" id="f">
+    <h1>გამარჯობა, ${r.name}!</h1>
+    <p>${r.senderName || "თქვენი ახლობელი"} ფულს გიგზავნის. მიუთითეთ, სად ჩაგერიცხოთ — ეს მხოლოდ ერთხელ არის საჭირო.</p>
+    <div class="field"><label for="details">ბარათის ნომერი (BOG / TBC) ან IBAN</label><input id="details" placeholder="4242 4242 4242 4242 ან GE29TB0000000000000000" autocomplete="off"></div>
+    <div class="hint">დემო: ნებისმიერი სწორი სატესტო ბარათი, მაგ. 4242 4242 4242 4242, ან IBAN GE29TB1234567890123456.</div>
+    <p class="error" id="err"></p>
+    <button class="btn">შენახვა</button></form>`;
+  document.getElementById("f").addEventListener("submit", async e => {
+    e.preventDefault();
+    const res = await fetch(`/api/recipients/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ details: details.value }) });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.error; return; }
+    load();
+  });
+}
+load();
+</script>
+</body>
+</html>

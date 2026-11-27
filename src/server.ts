@@ -1,0 +1,257 @@
+import express from "express";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { config } from "./config.js";
+import { store } from "./state.js";
+import { bus } from "./channels/bus.js";
+import { handleIncoming } from "./conversation.js";
+import { parseWebhook, reengage } from "./channels/whatsapp.js";
+import { Order, statusLabel } from "./domain/order.js";
+import * as stripePay from "./payments/stripe.js";
+import { statusKa } from "./copy.js";
+import {
+  confirmTest3ds,
+  msg,
+  orderByToken,
+  PayError,
+  payWithSavedTestCard,
+  payWithTestCard,
+  requote,
+  verifyKyc,
+} from "./payments/service.js";
+import { parsePayoutDetails } from "./partners/exchange.js";
+import { resumeWaitingOrders, runAfterPayment } from "./pipeline.js";
+import { getEurGel } from "./rates/nbg.js";
+import { describeProvider } from "./agent/index.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const publicDir = path.join(here, "..", "public");
+
+export const app = express();
+
+// Stripe webhook needs the raw body for signature checks, so it comes before express.json().
+app.post("/webhooks/stripe", express.raw({ type: "application/json" }), async (req, res) => {
+  if (!config.stripe.enabled) return res.sendStatus(404);
+  try {
+    const event = await stripePay.parseWebhook(req.body as Buffer, req.header("stripe-signature"));
+    if (event.type === "payment_intent.succeeded") {
+      const pi = event.data.object as { id: string };
+      await stripePay.settleIntent(pi.id); // re-reads the intent from Stripe; never trusts the event body alone
+    }
+    res.json({ received: true });
+  } catch (err) {
+    console.warn("Stripe webhook rejected:", (err as Error).message);
+    res.sendStatus(400);
+  }
+});
+
+app.use(express.json({ limit: "2mb" }));
+
+// ---------- Pages ----------
+app.get("/", (_req, res) => res.redirect("/simulator"));
+app.get("/simulator", (_req, res) => res.sendFile(path.join(publicDir, "simulator.html")));
+app.get("/admin", (_req, res) => res.sendFile(path.join(publicDir, "admin.html")));
+app.get("/privacy", (_req, res) => res.sendFile(path.join(publicDir, "privacy.html")));
+app.get("/privacy.html", (_req, res) => res.sendFile(path.join(publicDir, "privacy.html")));
+app.get("/pay/:token", (_req, res) => res.sendFile(path.join(publicDir, "pay.html")));
+app.get("/r/:token", (_req, res) => res.sendFile(path.join(publicDir, "recipient.html")));
+app.use("/static", express.static(publicDir));
+
+// ---------- Chat simulator ----------
+app.post("/api/sim/message", async (req, res) => {
+  const { from, text, name } = req.body ?? {};
+  if (typeof from !== "string" || typeof text !== "string" || !text.trim()) {
+    return res.status(400).json({ error: "from and text are required" });
+  }
+  res.json({ ok: true });
+  handleIncoming(from, text.trim(), name).catch((e) => console.error("handleIncoming failed:", e));
+});
+
+app.get("/api/sim/history", (_req, res) => res.json(bus.lines));
+
+// Live updates for the simulator and admin screen (Server-Sent Events).
+app.get("/api/events", (req, res) => {
+  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+  res.flushHeaders();
+  const send = (event: string, data: unknown) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  const onChat = (line: unknown) => send("chat", line);
+  const onOrder = (id: string) => send("order", { id });
+  const onReset = () => send("reset", {});
+  bus.on("chat", onChat);
+  bus.on("order", onOrder);
+  bus.on("reset", onReset);
+  const ping = setInterval(() => res.write(": ping\n\n"), 20_000);
+  req.on("close", () => {
+    clearInterval(ping);
+    bus.off("chat", onChat);
+    bus.off("order", onOrder);
+    bus.off("reset", onReset);
+  });
+});
+
+// ---------- Payment page (/pay/<token>) ----------
+// The link carries a long one-time token, never the order id. It works for config.payLinkTtlMinutes;
+// the 10-minute rate lock inside it can be refreshed from the page (requote).
+
+async function publicPay(order: Order) {
+  const sender = store.user(order.senderPhone);
+  const r = store.recipients.get(order.recipientId);
+  let savedCard: string | null = sender.savedCard ?? null;
+  if (config.stripe.enabled) {
+    savedCard = await stripePay.savedCard(sender).then((c) => (c ? `•••• ${c.last4}` : null)).catch(() => null);
+  }
+  return {
+    status: order.status,
+    statusLabel: statusKa[order.status],
+    quote: order.quote,
+    recipientName: r?.name,
+    senderName: sender.name,
+    kycVerified: !!sender.kycVerified,
+    savedCard,
+    linkExpiresAt: order.payLinkExpiresAt,
+    mode: config.stripe.enabled ? "stripe" : "simulated",
+    publishableKey: config.stripe.enabled ? config.stripe.publishableKey : undefined,
+    whatsappNumber: config.whatsapp.displayNumber,
+  };
+}
+
+/** Wraps a pay route: finds the order by token, turns PayErrors into JSON with a Georgian message. */
+const payRoute =
+  (fn: (order: Order, req: express.Request) => Promise<unknown> | unknown) => async (req: express.Request, res: express.Response) => {
+    try {
+      const order = orderByToken(String(req.params.token));
+      const extra = await fn(order, req);
+      res.json({ ...(await publicPay(order)), ...(extra && typeof extra === "object" ? extra : {}) });
+    } catch (err) {
+      if (err instanceof PayError) return res.status(err.status).json({ error: err.message });
+      console.error("pay route failed:", err);
+      res.status(500).json({ error: "დროებითი შეცდომა. სცადეთ ცოტა ხანში." });
+    }
+  };
+
+app.get("/api/pay/:token", payRoute(() => null));
+app.post("/api/pay/:token/kyc", payRoute((o, req) => verifyKyc(o, req.body?.fullName, req.body?.hasPhoto)));
+app.post("/api/pay/:token/requote", payRoute(async (o) => ({ refreshed: await requote(o) })));
+app.post(
+  "/api/pay/:token/saved",
+  payRoute(async (o) => (config.stripe.enabled ? stripePay.payWithSavedCard(o) : (payWithSavedTestCard(o), { status: "succeeded" }))),
+);
+// Simulated mode only: card fields on our page, test cards, 3-D Secure with code 123456.
+app.post(
+  "/api/pay/:token/card",
+  payRoute((o, req) => {
+    if (config.stripe.enabled) throw new PayError(400, "ბარათით გადახდა Stripe-ის ფორმით ხდება.");
+    return payWithTestCard(o, req.body ?? {});
+  }),
+);
+app.post("/api/pay/:token/3ds", payRoute((o, req) => confirmTest3ds(o, String(req.body?.challengeId ?? ""), String(req.body?.code ?? ""))));
+// Stripe mode: client secret for the Payment Element, and a server-side check after the page returns.
+app.post(
+  "/api/pay/:token/intent",
+  payRoute(async (o) => {
+    if (!config.stripe.enabled) throw new PayError(400, "Stripe არ არის ჩართული.");
+    return { clientSecret: await stripePay.intentForOrder(o) };
+  }),
+);
+app.post(
+  "/api/pay/:token/confirm",
+  payRoute(async (o) => {
+    if (!config.stripe.enabled || !o.stripePaymentIntentId) throw new PayError(400, msg.notVerified);
+    const { paid } = await stripePay.settleIntent(o.stripePaymentIntentId);
+    if (!paid) throw new PayError(402, msg.notVerified);
+    return null;
+  }),
+);
+
+// ---------- Recipient adds card / IBAN ----------
+app.get("/api/recipients/:token", (req, res) => {
+  const r = [...store.recipients.values()].find((x) => x.inviteToken === req.params.token);
+  if (!r) return res.status(404).json({ error: "Link not found" });
+  const sender = store.users.get(r.ownerPhone);
+  res.json({ name: r.name, senderName: sender?.name, payout: r.payout ?? null });
+});
+
+app.post("/api/recipients/:token", async (req, res) => {
+  const r = [...store.recipients.values()].find((x) => x.inviteToken === req.params.token);
+  if (!r) return res.status(404).json({ error: "Link not found" });
+  const parsed = parsePayoutDetails(String(req.body?.details ?? ""));
+  if (!parsed) return res.status(400).json({ error: "Enter a 16-digit card number or a Georgian IBAN (GE...)" });
+  r.payout = parsed;
+  store.save();
+  res.json({ ok: true, payout: parsed });
+  resumeWaitingOrders(r.id).catch((e) => console.error("resume failed:", e));
+});
+
+// ---------- Behind the scenes ----------
+app.get("/api/admin/state", async (_req, res) => {
+  const rate = await getEurGel();
+  const orders = [...store.orders.values()]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((o) => ({
+      ...o,
+      statusLabel: statusLabel[o.status],
+      sender: store.users.get(o.senderPhone)?.name ?? o.senderPhone,
+      recipient: store.recipients.get(o.recipientId)?.name,
+      balances: store.ledger.balances(o.id),
+    }));
+  res.json({
+    settings: {
+      ai: describeProvider(),
+      solana: config.solanaMode,
+      whatsapp: config.whatsapp.enabled ? "on" : "simulator only",
+      feePercent: config.feePercent,
+      rate,
+    },
+    orders,
+    ledger: store.ledger.entries.slice(-200),
+    balances: store.ledger.balances(),
+    ledgerBalanced: store.ledger.isBalanced(),
+  });
+});
+
+app.post("/api/admin/reset", (_req, res) => {
+  store.reset();
+  bus.clear();
+  res.json({ ok: true });
+});
+
+// ---------- WhatsApp Cloud API webhook ----------
+app.get("/webhooks/whatsapp", (req, res) => {
+  if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === config.whatsapp.verifyToken) {
+    return res.status(200).send(String(req.query["hub.challenge"]));
+  }
+  res.sendStatus(403);
+});
+
+app.post("/webhooks/whatsapp", (req, res) => {
+  res.sendStatus(200); // answer Meta fast; process after
+  const kinds = (req.body?.entry ?? []).flatMap((e: any) => (e.changes ?? []).map((c: any) => c.field + (c.value?.messages ? ":message" : c.value?.statuses ? ":status" : "")));
+  console.log(`[webhook] ${new Date().toISOString()} ${kinds.join(",") || "empty"}`);
+  // Delivery receipts: log failures with Meta's reason (e.g. 131047 = outside the 24-hour window).
+  for (const e of req.body?.entry ?? [])
+    for (const c of e.changes ?? [])
+      for (const st of c.value?.statuses ?? []) {
+        if (st.status === "failed") {
+          const err = st.errors?.[0];
+          console.warn(`[delivery] to +${st.recipient_id} FAILED: ${err?.code} ${err?.title ?? ""} ${err?.error_data?.details ?? ""}`);
+          // 131047: outside the 24-hour window. Free-form text is blocked until they write; a template is allowed.
+          if (err?.code === 131047) reengage(`+${st.recipient_id}`).catch((e) => console.warn("template send failed:", e.message));
+        } else console.log(`[delivery] to +${st.recipient_id}: ${st.status}`);
+      }
+  const names: Record<string, string> = {};
+  for (const e of req.body?.entry ?? [])
+    for (const c of e.changes ?? [])
+      for (const ct of c.value?.contacts ?? []) names[`+${ct.wa_id}`] = ct.profile?.name;
+  for (const m of parseWebhook(req.body)) {
+    handleIncoming(m.from, m.text, names[m.from]).catch((e) => console.error("handleIncoming failed:", e));
+  }
+});
+
+if (process.env.NODE_ENV !== "test") {
+  app.listen(config.port, () => {
+    console.log(`OnTetri demo on ${config.publicUrl}`);
+    console.log(`  Chat simulator:      ${config.publicUrl}/simulator`);
+    console.log(`  Behind the scenes:   ${config.publicUrl}/admin`);
+    console.log(`  LLM: ${describeProvider()} · Solana: ${config.solanaMode} · WhatsApp: ${config.whatsapp.enabled ? "on" : "off"}`);
+  });
+}

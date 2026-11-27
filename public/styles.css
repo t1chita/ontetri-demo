@@ -1,0 +1,50 @@
+:root {
+  --navy: #101B40;
+  --deep: #135C91;
+  --cyan: #78E5FF;
+  --glacier: #E5F4FA;
+  --ink: #101B40;
+  --muted: #5b6785;
+  --line: #d4e3ec;
+  --bg: #f4f9fc;
+  --white: #ffffff;
+  --ok: #1a8f5a;
+  --warn: #b7791f;
+  --bad: #c0392b;
+  --font: "Noto Sans Georgian", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--bg); font-size: 15px; }
+a { color: var(--deep); }
+button { font: inherit; cursor: pointer; }
+input { font: inherit; }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+
+.topbar { background: var(--navy); color: var(--white); padding: 12px max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 18px; letter-spacing: 0.2px; }
+.brand span { color: var(--cyan); }
+.topbar .spacer { flex: 1; }
+.topbar a, .topbar button { color: var(--navy); background: var(--cyan); border: 0; border-radius: 8px; padding: 7px 12px; text-decoration: none; font-weight: 600; font-size: 14px; }
+.topbar button.ghost { background: transparent; color: var(--white); border: 1px solid #3a4a7a; }
+
+.card { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--glacier); color: var(--deep); }
+.pill.ok { background: #dff5ea; color: var(--ok); }
+.pill.warn { background: #fdf1dc; color: var(--warn); }
+.pill.bad { background: #fbe3e0; color: var(--bad); }
+.btn { background: var(--deep); color: var(--white); border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 600; width: 100%; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.secondary { background: var(--glacier); color: var(--deep); }
+.field { display: grid; gap: 6px; margin-bottom: 14px; }
+.field label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.field input { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; background: var(--white); color: var(--ink); width: 100%; }
+.error { color: var(--bad); font-size: 14px; min-height: 20px; }
+.muted { color: var(--muted); }
+.row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-variant-numeric: tabular-nums; }
+.row:last-child { border-bottom: 0; }
+.row.total { font-weight: 700; font-size: 17px; }
+
+/* Inline line icons (Lucide style). No emojis anywhere in the UI. */
+.ico { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ico-big { width: 44px; height: 44px; vertical-align: middle; color: #1f9d55; }

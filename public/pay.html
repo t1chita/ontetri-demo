@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>OnTetri — გადახდა</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/static/styles.css">
+<style>
+  body { background: var(--glacier); }
+  .pay-head { background: var(--navy); color: #fff; padding: 14px max(18px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 10px; }
+  .pay-head .logo { width: 30px; height: 30px; flex: none; }
+  .pay-head b { font-size: 17px; letter-spacing: .2px; }
+  .pay-head b span { color: var(--cyan); }
+  .pay-head .test { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--navy); background: var(--cyan); border-radius: 999px; padding: 3px 10px; }
+  main { max-width: 440px; margin: 0 auto; padding: 16px 16px 32px; display: grid; gap: 12px; }
+  .hero { text-align: center; padding: 22px 20px 18px; }
+  .hero .who { color: var(--muted); font-size: 14px; }
+  .hero .amount { font-size: 34px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; margin: 4px 0 2px; letter-spacing: -.3px; }
+  .hero .sub { color: var(--deep); font-size: 14px; }
+  .rows { margin-top: 14px; text-align: left; }
+  .row span:first-child { color: var(--muted); }
+  .row > span:last-child { white-space: nowrap; text-align: right; }
+  .row.total span { color: var(--navy); }
+  .row small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .lockbar { margin-top: 12px; font-size: 13px; color: var(--deep); display: flex; align-items: center; gap: 8px; }
+  .lockbar .bar { flex: 1; height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .lockbar .bar i { display: block; height: 100%; background: var(--deep); transition: width 1s linear; }
+  .lockbar time { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 38px; text-align: right; }
+  .notice { background: #fff8e6; border: 1px solid #f3dca5; color: #7a5310; border-radius: 12px; padding: 10px 12px; font-size: 14px; display: flex; gap: 8px; align-items: flex-start; }
+  .step-title { font-weight: 700; margin: 0 0 12px; font-size: 16px; }
+  .hint { background: var(--glacier); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--deep); margin-bottom: 12px; }
+  .wallets { display: grid; gap: 8px; }
+  .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .btn { font-size: 16px; padding: 14px 18px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn.saved { background: var(--navy); }
+  .linkish { background: none; border: 0; color: var(--deep); font-weight: 600; padding: 10px; width: 100%; }
+  .cardnum { position: relative; }
+  .cardnum .brand { position: absolute; right: 10px; bottom: 11px; font-size: 12px; font-weight: 700; color: var(--deep); background: var(--glacier); border-radius: 6px; padding: 2px 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field input.bad { border-color: var(--bad); }
+  .check-row { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 2px 0 14px; }
+  .foot { text-align: center; font-size: 12px; color: var(--muted); display: grid; gap: 4px; justify-items: center; padding: 4px 8px; }
+  .foot p { margin: 0; display: flex; gap: 6px; align-items: center; }
+  .done { text-align: center; padding: 28px 20px; }
+  .done h1 { font-size: 22px; margin: 8px 0 6px; }
+  .done .ico-big { color: var(--ok); }
+  .wa { background: #1f7a4d; }
+  #stripe-element { min-height: 40px; }
+  /* Bottom sheet (simulated 3-D Secure) */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(16,27,64,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet { background: #fff; width: 100%; max-width: 440px; border-radius: 18px 18px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)); animation: up .2s ease-out; }
+  .sheet h2 { font-size: 17px; margin: 0 0 4px; }
+  .sheet .bank { font-size: 12px; color: var(--muted); text-transform: none; margin-bottom: 14px; }
+  @keyframes up { from { transform: translateY(30px); opacity: .5; } }
+  @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .lockbar .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<header class="pay-head">
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#16245a"/><path fill="#78E5FF" d="M21.5 17h21v8L32 30.8 21.5 25z"/><path fill="#78E5FF" d="M17 26.3 32 34.2l15-7.9v16.2L32 47.1 17 42.5z"/></svg>
+  <b>On<span>Tetri</span></b>
+  <span class="test">სატესტო რეჟიმი</span>
+</header>
+<main id="app"><div class="card">იტვირთება…</div></main>
+
+<script>
+const ICON = {
+  lock: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  clock: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+  refresh: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  check: '<svg class="ico ico-big" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+  card: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>',
+  chat: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',
+  shield: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
+};
+const token = location.pathname.split("/").pop();
+const app = document.getElementById("app");
+const group = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const money = c => group((c / 100).toFixed(2).split(".")[0]) + "." + (c / 100).toFixed(2).split(".")[1];
+const eur = c => "€" + money(c);
+const gel = c => money(c) + " ₾";
+const amt = (c, cur) => (cur === "EUR" ? eur(c) : gel(c));
+const firstName = n => (n || "").trim().split(/\s+/)[0];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let state, notice = "", showOther = false, timer, stripe, elements;
+
+async function api(path, body) {
+  const res = await fetch(`/api/pay/${token}${path}`, body !== undefined
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || "შეცდომა. სცადეთ თავიდან."); e.status = res.status; throw e; }
+  return data;
+}
+
+function summary(s) {
+  const q = s.quote, name = esc(s.recipientName);
+  const rateRow = q.rate
+    ? `<div class="row"><span>კურსი<small>ეროვნული ბანკი, დანამატის გარეშე</small></span><span>1 € = ${q.rate.toFixed(4)} ₾</span></div>`
+    : `<div class="row"><span>ვალუტა</span><span>ევრო, კონვერტაციის გარეშე</span></div>`;
+  return `<section class="card hero" aria-label="გადარიცხვის დეტალები">
+    <div class="who">${name} მიიღებს</div>
+    <div class="amount">${amt(q.payoutCents, q.payoutCurrency)}</div>
+    <div class="sub">${q.payoutCurrency === "GEL" ? "ლარში, ბარათზე ან ანგარიშზე" : "ევროში, ბარათზე ან ანგარიშზე"}</div>
+    <div class="rows">
+      <div class="row"><span>გზავნით</span><span>${eur(q.amountCents)}</span></div>
+      ${rateRow}
+      <div class="row"><span>საკომისიო (${feePct(q)}%)</span><span>${eur(q.feeCents)}</span></div>
+      <div class="row total"><span>სულ გადასახდელი</span><span>${eur(q.totalCents)}</span></div>
+    </div>
+    ${s.status === "awaiting_payment" ? `<div class="lockbar">${ICON.clock}<span>კურსი დაფიქსირებულია</span><div class="bar"><i id="bar"></i></div><time id="left">--:--</time></div>` : ""}
+  </section>`;
+}
+const feePct = q => Math.round((q.feeCents / q.amountCents) * 1000) / 10 || 1;
+
+function kycStep() {
+  return `<form class="card" id="kyc" novalidate>
+    <p class="step-title">1. პირადობის დადასტურება</p>
+    <div class="hint">მხოლოდ პირველ ჯერზე. ამ დემოში შემოწმება სიმულირებულია — რეალურად ამას ლიცენზირებული პარტნიორი აკეთებს.</div>
+    <div class="field"><label for="fullName">სახელი და გვარი, როგორც პასპორტშია</label><input id="fullName" autocomplete="name" placeholder="ნანა ბერიძე" required></div>
+    <div class="field"><label for="passport">პასპორტის ფოტო</label><input id="passport" type="file" accept="image/*" capture="environment"></div>
+    <p class="error" id="err" role="alert"></p>
+    <button class="btn">გაგრძელება</button>
+  </form>`;
+}
+
+function payStep(s) {
+  const total = eur(s.quote.totalCents);
+  const saved = s.savedCard && !showOther
+    ? `<button class="btn saved" id="savedBtn" type="button">${ICON.card} გადახდა ${esc(s.savedCard)}-ით · ${total}</button>
+       <button class="linkish" id="otherBtn" type="button">სხვა ბარათით ან Apple Pay / Google Pay</button>`
+    : "";
+  const methods = s.savedCard && !showOther ? "" : s.mode === "stripe"
+    ? `<div id="express"></div>
+       <div class="or" id="orCard" hidden>ან ბარათით</div>
+       <form id="stripeForm"><div id="stripe-element"></div><p class="error" id="err" role="alert"></p>
+       <button class="btn" id="payBtn">გადახდა ${total}</button></form>
+       <div class="hint" style="margin:12px 0 0">სატესტო ბარათები: 4242 4242 4242 4242 · 3-D Secure: 4000 0027 6000 3184 · ვადა: ნებისმიერი მომავალი, CVC: ნებისმიერი</div>`
+    : cardForm(total);
+  return `<section class="card" aria-label="გადახდა">
+    <p class="step-title">${s.kycVerified && !s.savedCard ? "2. " : ""}გადახდა</p>
+    ${saved}${methods}
+    ${s.savedCard && !showOther ? `<p class="error" id="err" role="alert"></p>` : ""}
+  </section>`;
+}
+
+function cardForm(total) {
+  return `<form id="cardForm" novalidate>
+    <div class="field cardnum"><label for="cc">ბარათის ნომერი</label>
+      <input id="cc" inputmode="numeric" autocomplete="cc-number" placeholder="1234 1234 1234 1234" maxlength="23"><span class="brand" id="brand" hidden></span></div>
+    <div class="grid2">
+      <div class="field"><label for="exp">ვადა</label><input id="exp" inputmode="numeric" autocomplete="cc-exp" placeholder="თთ/წწ" maxlength="5"></div>
+      <div class="field"><label for="cvc">CVC</label><input id="cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></div>
+    </div>
+    <label class="check-row"><input type="checkbox" id="save" checked> ბარათის შენახვა შემდეგი გადარიცხვისთვის</label>
+    <p class="error" id="err" role="alert"></p>
+    <button class="btn" id="payBtn">${ICON.lock} გადახდა ${total}</button>
+    <div class="hint" style="margin:12px 0 0">სატესტო ბარათები: 4242 4242 4242 4242 · 3-D Secure: 4000 0027 6000 3184 (კოდი 123456) · უარყოფა: 4000 0000 0000 0002</div>
+  </form>`;
+}
+
+function doneView(s) {
+  const who = esc(firstName(s.recipientName));
+  return `<section class="card done">
+    ${ICON.check}
+    <h1>გადახდილია</h1>
+    <p class="muted" style="margin:0 0 14px">${who} თანხას წუთებში მიიღებს. ყველაფერს WhatsApp-ში შეგატყობინებთ.</p>
+    <p><span class="pill" id="st">${esc(s.statusLabel)}</span></p>
+    <a class="btn wa" href="https://wa.me/${esc(s.whatsappNumber)}" style="text-decoration:none;margin-top:16px">${ICON.chat} WhatsApp-ში დაბრუნება</a>
+  </section>`;
+}
+
+function footer() {
+  return `<footer class="foot">
+    <p>${ICON.lock} გადახდას ამუშავებს ლიცენზირებული პარტნიორი (სატესტო რეჟიმი)</p>
+    <p>${ICON.shield} ბარათის მონაცემები OnTetri-ს არ ეგზავნება და ჩატში არასდროს იწერება</p>
+  </footer>`;
+}
+
+function draw() {
+  clearInterval(timer);
+  const s = state;
+  let html = notice ? `<div class="notice" role="status">${ICON.refresh}<span>${esc(notice)}</span></div>` : "";
+  html += summary(s);
+  if (s.status !== "awaiting_payment") html += doneView(s);
+  else if (!s.kycVerified) html += kycStep();
+  else html += payStep(s);
+  app.innerHTML = html + footer();
+  if (s.status === "awaiting_payment") startCountdown();
+  wire();
+}
+
+function startCountdown() {
+  const end = Date.parse(state.quote.expiresAt), total = 10 * 60 * 1000;
+  const tick = async () => {
+    const ms = end - Date.now();
+    const left = document.getElementById("left"), bar = document.getElementById("bar");
+    if (left) left.textContent = ms > 0 ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}` : "0:00";
+    if (bar) bar.style.width = Math.max(0, Math.min(100, (ms / total) * 100)) + "%";
+    if (ms <= 0) { clearInterval(timer); await refreshQuote(); }
+  };
+  tick(); timer = setInterval(tick, 1000);
+}
+
+async function refreshQuote() {
+  try {
+    const before = state.quote.totalCents;
+    state = await api("/requote", {});
+    notice = state.quote.totalCents === before
+      ? "კურსი განახლდა — ფასი იგივეა და ისევ 10 წუთით დაფიქსირდა."
+      : `კურსი განახლდა. ახალი ჯამი: ${eur(state.quote.totalCents)}.`;
+    draw();
+  } catch (e) { showFatal(e.message); }
+}
+
+function setErr(t) { const el = document.getElementById("err"); if (el) el.textContent = t || ""; }
+function busy(btn, on, label) { if (!btn) return; btn.disabled = on; if (label) btn.dataset.label ??= btn.innerHTML; btn.innerHTML = on ? "მუშავდება…" : (btn.dataset.label || btn.innerHTML); }
+function showFatal(t) { app.innerHTML = `<section class="card"><p class="step-title">${esc(t)}</p><a class="btn wa" style="text-decoration:none" href="https://wa.me/${esc(state?.whatsappNumber || "")}">${ICON.chat} WhatsApp-ში დაბრუნება</a></section>` + footer(); }
+async function paid(next) { state = next; notice = ""; draw(); poll(); }
+
+function wire() {
+  document.getElementById("kyc")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector("button"); busy(btn, true, true);
+    try { state = await api("/kyc", { fullName: fullName.value, hasPhoto: passport.files.length > 0 }); draw(); }
+    catch (err) { setErr(err.message); busy(btn, false); }
+  });
+  document.getElementById("otherBtn")?.addEventListener("click", () => { showOther = true; draw(); });
+  document.getElementById("savedBtn")?.addEventListener("click", async e => {
+    const btn = e.currentTarget; busy(btn, true, true);
+    try {
+      const r = await api("/saved", {});
+      if (r.status === "succeeded") return paid(r);
+      if (r.clientSecret) { // bank wants 3-D Secure for the saved card
+        await loadStripe(state.publishableKey);
+        const { error } = await stripe.handleNextAction({ clientSecret: r.clientSecret });
+        if (error) throw new Error(stripeMsg(error));
+        return paid(await api("/confirm", {}));
+      }
+      throw new Error("გადახდა ვერ შესრულდა. სცადეთ სხვა ბარათით.");
+    } catch (err) { setErr(err.message); busy(btn, false); }
+  });
+  if (document.getElementById("cardForm")) wireCardForm();
+  if (document.getElementById("stripeForm")) mountStripe();
+}
+
+// ---------- Simulated card form (no Stripe keys) ----------
+function brandOf(n) {
+  if (/^4/.test(n)) return "VISA";
+  if (/^(5[1-5]|2[2-7])/.test(n)) return "Mastercard";
+  if (/^3[47]/.test(n)) return "AMEX";
+  return "";
+}
+function wireCardForm() {
+  const cc = document.getElementById("cc"), exp = document.getElementById("exp"), cvc = document.getElementById("cvc"), brand = document.getElementById("brand");
+  cc.addEventListener("input", () => {
+    const d = cc.value.replace(/\D/g, "").slice(0, 16);
+    const b = brandOf(d);
+    cc.value = b === "AMEX" ? d.replace(/^(\d{0,4})(\d{0,6})(\d{0,5}).*/, (_, a, b2, c) => [a, b2, c].filter(Boolean).join(" ")) : d.replace(/(\d{4})(?=\d)/g, "$1 ");
+    brand.hidden = !b; brand.textContent = b; cvc.maxLength = b === "AMEX" ? 4 : 3;
+    cc.classList.remove("bad");
+    if (d.length === (b === "AMEX" ? 15 : 16)) exp.focus();
+  });
+  exp.addEventListener("input", e => {
+    let d = exp.value.replace(/\D/g, "").slice(0, 4);
+    if (d.length === 1 && d > "1") d = "0" + d;
+    exp.value = d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
+    exp.classList.remove("bad");
+    if (d.length === 4) cvc.focus();
+  });
+  cvc.addEventListener("input", () => { cvc.value = cvc.value.replace(/\D/g, ""); cvc.classList.remove("bad"); });
+  document.getElementById("cardForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = document.getElementById("payBtn");
+    const n = cc.value.replace(/\D/g, "");
+    if (n.length < 15) { cc.classList.add("bad"); return setErr("ბარათის ნომერი არასრულია."); }
+    if (!/^\d{2}\/\d{2}$/.test(exp.value)) { exp.classList.add("bad"); return setErr("ჩაწერეთ ვადა: თვე/წელი, მაგ.: 12/28."); }
+    if (cvc.value.length < 3) { cvc.classList.add("bad"); return setErr("CVC — 3 ციფრი ბარათის უკანა მხარეს."); }
+    setErr(""); busy(btn, true, true);
+    try {
+      const r = await api("/card", { number: n, exp: exp.value, cvc: cvc.value, save: document.getElementById("save").checked });
+      if (r.status === "requires_action") return threeDs(r.challengeId, btn);
+      paid(r);
+    } catch (err) { setErr(err.message); busy(btn, false); }
+  });
+}
+
+function threeDs(challengeId, btn) {
+  const bg = document.createElement("div");
+  bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t3ds">
+    <h2 id="t3ds">ბანკი ადასტურებს გადახდას</h2>
+    <div class="bank">სატესტო ბანკი · 3-D Secure · ${eur(state.quote.totalCents)} OnTetri-ს</div>
+    <div class="field"><label for="code">კოდი SMS-იდან (სატესტო: 123456)</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+    <p class="error" id="err3" role="alert"></p>
+    <button class="btn" id="ok3">დადასტურება</button>
+    <button class="linkish" id="no3" type="button">გაუქმება</button>
+  </div>`;
+  document.body.appendChild(bg);
+  const close = () => { bg.remove(); busy(btn, false); };
+  bg.querySelector("#code").focus();
+  bg.querySelector("#no3").onclick = () => { close(); setErr("გადახდა გაუქმდა."); };
+  bg.querySelector("#ok3").onclick = async () => {
+    try { const r = await api("/3ds", { challengeId, code: bg.querySelector("#code").value }); bg.remove(); paid(r); }
+    catch (err) { bg.remove(); busy(btn, false); setErr(err.message); }
+  };
+}
+
+// ---------- Stripe (test mode) ----------
+function loadStripe(pk) {
+  if (stripe) return Promise.resolve(stripe);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://js.stripe.com/v3/";
+    s.onload = () => { stripe = Stripe(pk); resolve(stripe); };
+    s.onerror = () => reject(new Error("გადახდის ფორმა ვერ ჩაიტვირთა. შეამოწმეთ ინტერნეტი."));
+    document.head.appendChild(s);
+  });
+}
+function stripeMsg(error) {
+  const map = {
+    card_declined: "ბანკმა ბარათი უარყო. სცადეთ სხვა ბარათი.",
+    insufficient_funds: "ბარათზე საკმარისი თანხა არ არის.",
+    expired_card: "ბარათის ვადა გასულია.",
+    incorrect_cvc: "CVC არასწორია.",
+    incorrect_number: "ბარათის ნომერი არასწორია.",
+    payment_intent_authentication_failure: "ბანკმა გადახდა არ დაადასტურა. სცადეთ თავიდან.",
+    processing_error: "ბანკთან კავშირი ვერ შედგა. სცადეთ თავიდან.",
+  };
+  return map[error.decline_code] || map[error.code] || (error.type === "validation_error" ? "შეამოწმეთ ბარათის მონაცემები." : "გადახდა ვერ შესრულდა. სცადეთ თავიდან.");
+}
+async function mountStripe() {
+  const btn = document.getElementById("payBtn");
+  try {
+    await loadStripe(state.publishableKey);
+    const { clientSecret } = await api("/intent", {});
+    elements = stripe.elements({
+      clientSecret, locale: "en",
+      appearance: { theme: "stripe", variables: { colorPrimary: "#135C91", colorText: "#101B40", colorDanger: "#c0392b", borderRadius: "10px", fontFamily: "Noto Sans Georgian, system-ui, sans-serif" } },
+      fonts: [{ cssSrc: "https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600&display=swap" }],
+    });
+    elements.create("payment", { layout: "tabs", paymentMethodOrder: ["card"], wallets: { applePay: "never", googlePay: "never", link: "never" } }).mount("#stripe-element");
+    const express = elements.create("expressCheckout", {
+      buttonType: { applePay: "plain", googlePay: "plain" }, buttonHeight: 48,
+      paymentMethods: { applePay: "auto", googlePay: "auto", link: "never", amazonPay: "never", paypal: "never" },
+    });
+    express.on("confirm", () => confirmStripe(btn));
+    // Show "or by card" only when Apple Pay / Google Pay buttons actually appear on this device.
+    express.on("ready", ({ availablePaymentMethods }) => {
+      if (availablePaymentMethods) document.getElementById("orCard").hidden = false;
+      else document.getElementById("express").hidden = true;
+    });
+    express.mount("#express");
+    document.getElementById("stripeForm").addEventListener("submit", e => { e.preventDefault(); confirmStripe(btn); });
+  } catch (err) { setErr(err.message); if (btn) btn.disabled = true; }
+}
+async function confirmStripe(btn) {
+  setErr(""); busy(btn, true, true);
+  const { error } = await stripe.confirmPayment({ elements, redirect: "if_required", confirmParams: { return_url: location.origin + location.pathname } });
+  if (error) { setErr(stripeMsg(error)); busy(btn, false); return; }
+  try { paid(await api("/confirm", {})); } catch (err) { setErr(err.message); busy(btn, false); }
+}
+
+async function poll() {
+  const t = setInterval(async () => {
+    try {
+      state = await api("");
+      const st = document.getElementById("st");
+      if (st) st.textContent = state.statusLabel;
+      if (["paid_out", "confirmed", "refunded"].includes(state.status)) clearInterval(t);
+    } catch { clearInterval(t); }
+  }, 1500);
+}
+
+(async () => {
+  try {
+    state = await api("");
+    // Back from a Stripe redirect (some banks): let the server check the payment.
+    if (new URLSearchParams(location.search).get("payment_intent") && state.status === "awaiting_payment") {
+      try { state = await api("/confirm", {}); } catch {}
+      history.replaceState(null, "", location.pathname);
+    }
+    draw();
+    if (state.status !== "awaiting_payment") poll();
+  } catch (e) { showFatal(e.message); }
+})();
+</script>
+</body>
+</html>

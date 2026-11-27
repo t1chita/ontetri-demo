@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnTetri Chat Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/static/styles.css">
+<style>
+  .stage { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; padding: 24px max(16px, env(safe-area-inset-left, 0px)); }
+  .phone { width: 380px; max-width: 100%; height: 720px; background: #0b141a; border-radius: 36px; padding: 12px; display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(16,27,64,.18); }
+  .phone-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #1f2c34; border-radius: 26px 26px 0 0; color: #e9edef; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--cyan); color: var(--navy); display: grid; place-items: center; font-weight: 700; }
+  .phone-head small { display: block; color: #8696a0; font-size: 12px; }
+  .chat { flex: 1; overflow-y: auto; padding: 12px 10px; background: #0b141a; display: flex; flex-direction: column; gap: 6px; }
+  .bubble { max-width: 82%; padding: 7px 10px 6px; border-radius: 10px; font-size: 14.5px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; color: #e9edef; }
+  .bubble.them { background: #202c33; align-self: flex-start; border-top-left-radius: 2px; }
+  .bubble.me { background: #005c4b; align-self: flex-end; border-top-right-radius: 2px; }
+  .bubble time { display: block; text-align: right; font-size: 11px; color: #8696a0; margin-top: 2px; }
+  .bubble .from { font-size: 12px; font-weight: 700; color: var(--cyan); margin-bottom: 2px; }
+  .btns { display: grid; gap: 4px; margin-top: 6px; }
+  .btns button, .linkbtn { background: #2a3942; color: #53bdeb; border: 0; border-radius: 8px; padding: 8px; font-weight: 600; text-align: center; text-decoration: none; display: block; }
+  .btns button:hover, .linkbtn:hover { background: #33454f; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px 0; background: #0b141a; }
+  .chips button { background: #1f2c34; color: #d1d7db; border: 1px solid #2f3b43; border-radius: 999px; padding: 5px 11px; font-size: 13px; white-space: nowrap; }
+  .composer { display: flex; gap: 8px; padding: 10px; background: #1f2c34; border-radius: 0 0 26px 26px; }
+  .composer input { flex: 1; background: #2a3942; border: 0; border-radius: 20px; padding: 10px 14px; color: #e9edef; }
+  .composer button { background: #00a884; border: 0; color: #fff; border-radius: 50%; width: 42px; height: 42px; font-size: 18px; }
+  .typing { color: #8696a0; font-size: 12px; padding: 0 12px; min-height: 16px; }
+  .label { text-align: center; color: var(--muted); font-size: 13px; margin-top: 8px; font-weight: 600; }
+  .bubble em.hint { opacity: .6; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">On<span>Tetri</span> · chat simulator</div>
+  <div class="spacer"></div>
+  <a href="/admin" target="_blank" rel="noopener">Behind the scenes <svg class="ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+  <button class="ghost" id="reset" type="button">Reset demo</button>
+</div>
+
+<div class="stage">
+  <div>
+    <div class="phone" data-phone="+393331234567" data-name="ნანა"></div>
+    <div class="label">ნანა · carer in Bologna, Italy (sender)</div>
+  </div>
+  <div>
+    <div class="phone" data-phone="+995599123456" data-name="ანა"></div>
+    <div class="label">ანა · daughter in Kutaisi, Georgia (recipient)</div>
+  </div>
+</div>
+
+<script>
+const chips = {
+  "+393331234567": ["გამარჯობა", "300 ევრო ანას", "59 - Georgia", "599 12 34 56", "ლარში", "იგივე", "საკომისიო რამდენია?"],
+  "+995599123456": ["მივიღე"],
+};
+const buttonTitles = {}; // button id -> title, so taps show nicely
+const phones = {};
+
+for (const el of document.querySelectorAll(".phone")) {
+  const phone = el.dataset.phone, name = el.dataset.name;
+  el.innerHTML = `
+    <div class="phone-head"><div class="avatar">On</div><div><b>OnTetri</b><small>${name} · ${phone}</small></div></div>
+    <div class="chat" aria-live="polite"></div>
+    <div class="typing"></div>
+    <div class="chips">${chips[phone].map(c => `<button type="button">${c}</button>`).join("")}</div>
+    <form class="composer"><input id="in-${phone.replace(/\W/g, "")}" placeholder="შეტყობინება" autocomplete="off" aria-label="Message as ${name}"><button aria-label="Send"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button></form>`;
+  const chat = el.querySelector(".chat"), input = el.querySelector("input"), typing = el.querySelector(".typing");
+  phones[phone] = { chat, typing, name };
+  el.querySelector("form").addEventListener("submit", e => { e.preventDefault(); send(phone, input.value); input.value = ""; });
+  el.querySelectorAll(".chips button").forEach(b => b.addEventListener("click", () => send(phone, b.textContent)));
+}
+
+async function send(phone, text) {
+  text = (text || "").trim();
+  if (!text) return;
+  phones[phone].typing.textContent = "OnTetri წერს…";
+  await fetch("/api/sim/message", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from: phone, text, name: phones[phone].name }) });
+}
+
+// WhatsApp formatting: _italic_ (our faded example hints) and *bold*.
+function waFormat(s) {
+  return s
+    .replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g, '$1<em class="hint">$2</em>')
+    .replace(/(^|\s)\*([^*\n]+)\*(?=\s|$)/g, "$1<strong>$2</strong>");
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function render(line) {
+  const p = phones[line.to];
+  if (!p) return;
+  const div = document.createElement("div");
+  const mine = line.direction === "in";
+  div.className = "bubble " + (mine ? "me" : "them");
+  (line.buttons || []).forEach(b => buttonTitles[b.id] = b.title);
+  const text = mine && buttonTitles[line.text] ? buttonTitles[line.text] : line.text;
+  let html = (mine ? "" : `<div class="from">OnTetri</div>`) + waFormat(esc(text));
+  if (line.link) html += `<div class="btns"><a class="linkbtn" href="${esc(line.link.url)}" target="_blank" rel="noopener"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg> ${esc(line.link.label)}</a></div>`;
+  if (line.buttons?.length) html += `<div class="btns">${line.buttons.map(b => `<button type="button" data-id="${esc(b.id)}">${esc(b.title)}</button>`).join("")}</div>`;
+  html += `<time>${new Date(line.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>`;
+  div.innerHTML = html;
+  div.querySelectorAll("button[data-id]").forEach(b => b.addEventListener("click", () => send(line.to, b.dataset.id)));
+  p.chat.appendChild(div);
+  p.chat.scrollTop = p.chat.scrollHeight;
+  if (!mine) p.typing.textContent = "";
+}
+
+async function load() {
+  Object.values(phones).forEach(p => p.chat.innerHTML = "");
+  const lines = await (await fetch("/api/sim/history")).json();
+  lines.forEach(render);
+}
+
+const es = new EventSource("/api/events");
+es.addEventListener("chat", e => render(JSON.parse(e.data)));
+es.addEventListener("reset", load);
+
+document.getElementById("reset").addEventListener("click", async () => {
+  await fetch("/api/admin/reset", { method: "POST" });
+});
+load();
+</script>
+</body>
+</html>
