@@ -61,3 +61,12 @@ describe("unit economics", () => {
     expect(m.solEur?.price).toBe(140.2);
   });
 });
+
+describe("Circle key safety", () => {
+  it("accepts only sandbox keys", async () => {
+    const { circleKey } = await import("../src/config.js");
+    expect(circleKey("")).toBe("");
+    expect(circleKey("SAND_API_KEY:abc:def")).toBe("SAND_API_KEY:abc:def");
+    expect(() => circleKey("LIVE_API_KEY:abc:def")).toThrow(/sandbox/);
+  });
+});

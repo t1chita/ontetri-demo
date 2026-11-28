@@ -40,13 +40,18 @@ export async function runAfterPayment(orderId: string, opts: { stepDelayMs?: num
       await fetchStripeFee(order).catch((e) => console.warn("Stripe fee lookup failed:", e.message));
     }
     const tx = await sendToExchange(q.amountCents);
-    order.chainTx = { signature: tx.signature, explorerUrl: tx.explorerUrl, mode: tx.mode };
+    order.chainTx = { signature: tx.signature, explorerUrl: tx.explorerUrl, mode: tx.mode, ...(tx.ref ? { ref: tx.ref } : {}) };
+    const how =
+      tx.mode === "circle"
+        ? `minted by Circle (sandbox, transfer ${tx.ref}) and sent on Solana devnet`
+        : `minted 1:1 and sent ${tx.mode === "devnet" ? "on Solana devnet (test token)" : "(Solana simulated)"}` +
+          (tx.fallbackReason ? `; Circle unavailable: ${tx.fallbackReason}` : "");
     const peg = market.eurcEur ? ` (Kraken EURC/EUR ${market.eurcEur.bid.toFixed(4)}/${market.eurcEur.ask.toFixed(4)})` : "";
     const fee = market.solEur ? `, network fee ${tx.feeLamports} lamports ≈ €${((tx.feeLamports / 1e9) * market.solEur.price).toFixed(5)}` : `, network fee ${tx.feeLamports} lamports`;
     transition(
       order,
       "on_chain",
-      `${(q.amountCents / 100).toFixed(2)} EURC minted 1:1${peg} and sent ${tx.mode === "devnet" ? "on Solana devnet" : "(Solana simulated)"}${fee}`,
+      `${(q.amountCents / 100).toFixed(2)} EURC ${how}${peg}${tx.mode === "circle" ? ", network fee paid by Circle" : fee}`,
       tx.explorerUrl || undefined,
     );
     order.economics = computeEconomics({

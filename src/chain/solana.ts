@@ -7,7 +7,8 @@ import { config } from "../config.js";
 export interface ChainTransfer {
   signature: string;
   explorerUrl: string;
-  mode: "devnet" | "simulated";
+  mode: "devnet" | "simulated" | "circle";
+  ref?: string; // provider reference (Circle transfer id)
   feeLamports: number; // network fee actually paid (5,000 lamports is Solana's base fee per signature)
 }
 
@@ -40,7 +41,7 @@ export function saveSolanaState(s: SolanaState) {
  * Moves `amountCents` worth of test euro token from OnTetri's wallet to the exchange's wallet.
  * One euro cent = 10,000 base units (6 decimals).
  */
-export async function sendToExchange(amountCents: number): Promise<ChainTransfer> {
+export async function sendTestToken(amountCents: number): Promise<ChainTransfer> {
   if (config.solanaMode === "simulated") {
     const signature = bs58.encode(crypto.randomBytes(64));
     return { signature, explorerUrl: "", mode: "simulated", feeLamports: 5000 };
@@ -71,4 +72,24 @@ export async function sendToExchange(amountCents: number): Promise<ChainTransfer
     mode: "devnet",
     feeLamports,
   };
+}
+
+/**
+ * The "EUR -> EURC -> Solana -> exchange" step. RAMP_PROVIDER=circle uses Circle Mint (real EURC, sandbox on devnet);
+ * otherwise our own test token. If Circle fails (empty balance, address not verified yet), the demo falls back to
+ * the test token and says so, instead of refunding the customer.
+ */
+export async function sendToExchange(amountCents: number): Promise<ChainTransfer & { fallbackReason?: string }> {
+  if (config.rampProvider === "circle" && config.circle.apiKey) {
+    const exchange = loadSolanaState()?.exchange;
+    try {
+      if (!exchange) throw new Error("no exchange wallet configured");
+      const { sendViaCircle } = await import("./circle.js");
+      return await sendViaCircle(amountCents, exchange);
+    } catch (err) {
+      const t = await sendTestToken(amountCents);
+      return { ...t, fallbackReason: (err as Error).message };
+    }
+  }
+  return sendTestToken(amountCents);
 }

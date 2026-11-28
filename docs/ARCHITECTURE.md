@@ -34,10 +34,25 @@ Fee: OnTetri keeps the €3 minus partner costs (estimated €2.25 on €300; se
 | Orders | `domain/order.ts` | State machine with events | Same, plus idempotency keys and retries |
 | Ledger | `domain/ledger.ts` | Double-entry in memory | Postgres, daily reconciliation against partner statements |
 | ID check | `server.ts /kyc` | Any name + photo passes | Sumsub or Veriff web SDK; AML screening |
-| Card payment | `server.ts /pay` | Test cards | On-ramp partner's hosted card fields (OnTetri never sees card numbers) |
-| Solana | `chain/solana.ts` | Own test token on devnet, or simulated | Circle EURC on mainnet, keys in Turnkey/Fireblocks, small hot wallet |
-| Exchange + payout | `partners/exchange.ts` | Simulated with delay | Georgian VASP API (Whitebit Georgia, Cryptal, GECRYPTO shortlist) |
+| Collecting money | `payments/stripe.ts`, `payments/service.ts`, `public/pay.html` | Stripe test mode: card (Payment Element, Apple/Google Pay, 3-D Secure) and SEPA bank transfer to a virtual IBAN; simulated card form without keys | Licensed partner's hosted checkout and virtual IBANs (OnTetri never holds funds or sees card numbers) |
+| EUR → EURC + Solana | `chain/circle.ts`, `chain/solana.ts` | `RAMP_PROVIDER=circle`: Circle Mint sandbox sends real EURC on Solana devnet; otherwise our own tEURC on devnet | Circle Mint (EU entity) on Solana mainnet, keys in Turnkey/Fireblocks |
+| Market prices | `rates/market.ts`, `rates/nbg.ts` | Live Kraken EURC/EUR, CoinGecko EURC/GEL and SOL/EUR, NBG official rate | Same, plus the exchange partner's firm quote |
+| Exchange + payout | `partners/exchange.ts`, `domain/economics.ts` | Real prices, simulated execution (NBG minus `EXCHANGE_SPREAD_PCT`), per-order unit economics | Georgian VASP API (Whitebit Georgia, Cryptal, GECRYPTO shortlist) + TBC/BoG payout |
 | Behind the scenes | `public/admin.html` | Live order timeline + ledger | Internal back office with refunds and support tools |
+
+## Demo stand-in → production partner
+
+The code keeps each outside role in its own module, so swapping a stand-in for the real partner touches one place.
+
+| Role | Demo today | Production | Status |
+|---|---|---|---|
+| Collect EUR (card, bank transfer) | Stripe test mode | Licensed partner's checkout + virtual IBANs (Intelexpress / MoneyGram / Thunes type) | Partner has no public sandbox; quotes requested (`../docs/11-quote-requests.md`) |
+| Pay by bank (open banking) | Stripe virtual IBAN | TrueLayer / Tink | TrueLayer sandbox after a sales call |
+| EUR → EURC | Circle Mint **sandbox** (real API) | Circle Mint | Sandbox connected; production needs Circle onboarding |
+| Move value | Solana **devnet** (real network) | Solana mainnet | Only the RPC URL and keys change |
+| EURC → GEL, bank payout | Simulated with live prices | NBG-registered Georgian VASP + TBC/BoG | No public sandboxes; quotes requested |
+| ID check (KYC/AML) | Simulated | Partner's KYC (Sumsub / Veriff) | Comes with the partner |
+| WhatsApp | Cloud API, test number, published app | Verified business number, approved templates | Needs business verification |
 
 ## Order states
 
@@ -57,6 +72,7 @@ Only `transition()` changes a status, and every change adds an event that the ad
 | Fee | card_clearing | fee_revenue (fee) |
 | EURC sent | eurc_in_transit | card_clearing (amount) |
 | Paid out | customer_liability | eurc_in_transit (amount) |
+| Costs (card fee, spread, payout fee) | processing_costs | card_clearing (each cost) |
 | Refund | reverses every line above | |
 
 At the end of a transfer, only the fee remains: fee_revenue −€3, card_clearing +€3 (settled by the on-ramp later).

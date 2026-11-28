@@ -45,7 +45,7 @@ export interface Order {
   status: OrderStatus;
   createdAt: string;
   events: OrderEvent[];
-  chainTx?: { signature: string; explorerUrl: string; mode: "devnet" | "simulated" };
+  chainTx?: { signature: string; explorerUrl: string; mode: "devnet" | "simulated" | "circle"; ref?: string };
   payoutRef?: string;
   /** Long random token in the payment link (/pay/<token>); the order id is never in a URL. */
   payToken?: string;

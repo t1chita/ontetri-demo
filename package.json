@@ -9,7 +9,8 @@
     "start": "tsx src/server.ts",
     "solana:setup": "tsx scripts/solana-setup.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "circle:setup": "tsx scripts/circle-setup.ts"
   },
   "engines": {
     "node": ">=20"

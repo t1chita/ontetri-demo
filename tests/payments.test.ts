@@ -181,3 +181,22 @@ describe("chat fixes from real testing", () => {
     expect([...store.orders.values()].find((o) => o.payToken === newToken)).toBeTruthy();
   });
 });
+
+describe("public quote API", () => {
+  it("prices euros and exact lari, with CORS for the website", async () => {
+    const port = 0;
+    const server = app.listen(port);
+    const { port: p } = server.address() as import("node:net").AddressInfo;
+    try {
+      const r = await fetch(`http://127.0.0.1:${p}/api/public/quote?amount=300`);
+      expect(r.headers.get("access-control-allow-origin")).toBe("*");
+      const q = await r.json();
+      expect(q).toMatchObject({ sendEur: 300, feeEur: 3, totalEur: 303, receive: 930, receiveCurrency: "GEL", withinLimits: true });
+      const g = await (await fetch(`http://127.0.0.1:${p}/api/public/quote?amount=1550&currency=GEL`)).json();
+      expect(g).toMatchObject({ sendEur: 500, receive: 1550 });
+      expect((await fetch(`http://127.0.0.1:${p}/api/public/quote?amount=-1`)).status).toBe(400);
+    } finally {
+      server.close();
+    }
+  });
+});

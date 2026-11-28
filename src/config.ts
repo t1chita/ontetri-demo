@@ -23,6 +23,13 @@ export function stripeConfig(env: NodeJS.ProcessEnv = process.env) {
   return { enabled: true as const, publishableKey, secretKey, webhookSecret };
 }
 
+/** Circle runs only with a sandbox key (SAND_...): this demo must never move real EURC. */
+export function circleKey(key?: string): string {
+  if (!key) return "";
+  if (!key.startsWith("SAND_")) throw new Error("CIRCLE_API_KEY must be a sandbox key (SAND_...). Live keys are refused in this demo.");
+  return key;
+}
+
 export type LlmProvider = "groq" | "claude" | "rules";
 
 /** LLM_PROVIDER wins if valid; otherwise Groq if its key is set, then Claude, then the offline rule parser. */
@@ -53,6 +60,12 @@ export const config = {
   solanaMode: (process.env.SOLANA_MODE === "devnet" ? "devnet" : "simulated") as "devnet" | "simulated",
   solanaRpcUrl: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
   stripe: stripeConfig(),
+  /** EUR -> EURC on-ramp: "circle" (Circle Mint API, sandbox key = devnet) or "test-token" (our own tEURC). */
+  rampProvider: (process.env.RAMP_PROVIDER === "circle" ? "circle" : "test-token") as "circle" | "test-token",
+  circle: {
+    apiKey: circleKey(process.env.CIRCLE_API_KEY),
+    recipientAddressId: process.env.CIRCLE_RECIPIENT_ADDRESS_ID || "",
+  },
   /** Crypto-leg cost assumptions (see docs/ARCHITECTURE.md). Real numbers come from partner contracts. */
   onrampFeePct: num("ONRAMP_FEE_PCT", 0), // Circle Mint: EUR->EURC 1:1 for business accounts
   exchangeSpreadPct: num("EXCHANGE_SPREAD_PCT", 0.5), // Georgian exchange's spread vs the NBG rate (assumption)

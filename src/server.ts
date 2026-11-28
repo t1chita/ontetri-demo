@@ -23,6 +23,8 @@ import { parsePayoutDetails } from "./partners/exchange.js";
 import { resumeWaitingOrders, runAfterPayment } from "./pipeline.js";
 import { getEurGel } from "./rates/nbg.js";
 import { getMarket } from "./rates/market.js";
+import { toCents } from "./domain/money.js";
+import { buildQuote } from "./domain/fees.js";
 import { describeProvider } from "./agent/index.js";
 import { requireAdmin } from "./auth.js";
 
@@ -96,6 +98,46 @@ app.get("/api/events", (req, res) => {
     bus.off("order", onOrder);
     bus.off("reset", onReset);
   });
+});
+
+// ---------- Public price API (for the website calculator) ----------
+// No personal data: amount in, price out. Open to any origin so the Lovable site can call it.
+app.options("/api/public/quote", (_req, res) => {
+  res.set({ "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET", "Access-Control-Allow-Headers": "Content-Type" }).sendStatus(204);
+});
+app.get("/api/public/quote", async (req, res) => {
+  res.set({ "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=60" });
+  const amount = Number(req.query.amount ?? 300);
+  const payout = req.query.payout === "EUR" ? "EUR" : "GEL";
+  const byGel = req.query.currency === "GEL" && payout === "GEL";
+  if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: "amount must be a positive number" });
+  const rate = await getEurGel();
+  try {
+    const q = buildQuote({
+      ...(byGel ? { targetGelCents: toCents(amount) } : { amountCents: toCents(amount) }),
+      payoutCurrency: payout,
+      eurGel: rate.eurGel,
+      rateSource: rate.source,
+      policy: { percent: config.feePercent, minCents: toCents(config.feeMinEur) },
+      ttlMinutes: config.quoteTtlMinutes,
+    });
+    const within = q.amountCents >= config.minTransferEur * 100 && q.amountCents <= config.maxTransferEur * 100;
+    res.json({
+      sendEur: q.amountCents / 100,
+      feeEur: q.feeCents / 100,
+      totalEur: q.totalCents / 100,
+      receive: q.payoutCents / 100,
+      receiveCurrency: payout,
+      rate: payout === "GEL" ? rate.eurGel : null,
+      rateSource: rate.source,
+      feePercent: config.feePercent,
+      limitsEur: { min: config.minTransferEur, max: config.maxTransferEur },
+      withinLimits: within,
+      whatsapp: `https://wa.me/${config.whatsapp.displayNumber}`,
+    });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
 });
 
 // ---------- Payment page (/pay/<token>) ----------
