@@ -27,6 +27,7 @@ export async function runAfterPayment(orderId: string, opts: { stepDelayMs?: num
   // 1. Money arrives from the card: we owe the recipient the amount, and earn the fee.
   store.ledger.post(order.id, "Payment received", "card_clearing", "customer_liability", q.amountCents);
   store.ledger.post(order.id, "OnTetri fee", "card_clearing", "fee_revenue", q.feeCents);
+  if (order.cardExtraCents) store.ledger.post(order.id, "Card payment fee", "card_clearing", "fee_revenue", order.cardExtraCents);
   save(order);
   await bus.send({ to: order.senderPhone, text: ka.paidSender });
 
@@ -56,8 +57,8 @@ export async function runAfterPayment(orderId: string, opts: { stepDelayMs?: num
     );
     order.economics = computeEconomics({
       amountCents: q.amountCents,
-      feeCents: q.feeCents,
-      totalCents: q.totalCents,
+      feeCents: q.feeCents + (order.cardExtraCents ?? 0),
+      totalCents: q.totalCents + (order.cardExtraCents ?? 0),
       payoutCurrency: q.payoutCurrency,
       payoutCents: q.payoutCents,
       nbgRate: q.rate,

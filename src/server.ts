@@ -25,7 +25,7 @@ import { resumeWaitingOrders, runAfterPayment } from "./pipeline.js";
 import { getEurGel } from "./rates/nbg.js";
 import { getMarket } from "./rates/market.js";
 import { toCents } from "./domain/money.js";
-import { buildQuote } from "./domain/fees.js";
+import { buildQuote, cardTotalCents } from "./domain/fees.js";
 import { describeProvider } from "./agent/index.js";
 import { requireAdmin } from "./auth.js";
 
@@ -133,6 +133,9 @@ app.get("/api/public/quote", async (req, res) => {
       rate: payout === "GEL" ? rate.eurGel : null,
       rateSource: rate.source,
       feePercent: config.feePercent,
+      // Bank transfer is the base price above; card adds cardExtraPercent.
+      cardExtraPercent: config.cardExtraPercent,
+      cardTotalEur: cardTotalCents(q, config.cardExtraPercent) / 100,
       limitsEur: { min: config.minTransferEur, max: config.maxTransferEur },
       withinLimits: within,
       whatsapp: `https://wa.me/${config.whatsapp.displayNumber}`,
@@ -157,6 +160,8 @@ async function publicPay(order: Order) {
     status: order.status,
     statusLabel: statusKa[order.status],
     quote: order.quote,
+    cardExtraPercent: config.cardExtraPercent,
+    cardTotalCents: cardTotalCents(order.quote, config.cardExtraPercent),
     recipientName: r?.name,
     senderName: sender.name,
     kycVerified: !!sender.kycVerified,

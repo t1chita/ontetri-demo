@@ -60,6 +60,8 @@ export interface Order {
   /** Real Stripe processing fee for this payment, from its balance transaction. */
   stripeFeeCents?: number;
   stripeFeeNote?: string; // e.g. "14.84 CHF, account settles in CHF"
+  /** Extra card fee the sender paid on top of the quote (0 or absent for bank transfer). */
+  cardExtraCents?: number;
   /** Cost breakdown of the money path, filled in as the pipeline runs. */
   economics?: import("./economics.js").Economics;
 }

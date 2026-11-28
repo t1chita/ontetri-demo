@@ -4,6 +4,10 @@ import { store } from "../state.js";
 import { Order } from "../domain/order.js";
 import { User } from "../domain/store.js";
 import { assertPayable, markPaid, msg, PayError } from "./service.js";
+import { cardExtraCents, cardTotalCents } from "../domain/fees.js";
+
+/** Card intents charge the quote plus the card extra; bank transfer and Tink charge the quote total. */
+const cardTotal = (order: Order) => cardTotalCents(order.quote, config.cardExtraPercent);
 
 /**
  * Stripe in TEST mode. OnTetri never sees card numbers: the Payment Element and the
@@ -39,7 +43,7 @@ export async function savedCard(user: User): Promise<{ id: string; last4: string
 }
 
 const intentParams = (order: Order, customer: string): Stripe.PaymentIntentCreateParams => ({
-  amount: order.quote.totalCents,
+  amount: cardTotal(order),
   currency: "eur",
   customer,
   setup_future_usage: "off_session", // saves the card for one-tap repeat
@@ -55,10 +59,10 @@ export async function intentForOrder(order: Order): Promise<string> {
   const customer = await ensureCustomer(user);
   if (order.stripePaymentIntentId) {
     const pi = await stripe().paymentIntents.retrieve(order.stripePaymentIntentId).catch(() => null);
-    if (pi && pi.amount === order.quote.totalCents && pi.status !== "canceled" && pi.client_secret) return pi.client_secret;
+    if (pi && pi.amount === cardTotal(order) && pi.status !== "canceled" && pi.client_secret) return pi.client_secret;
   }
   const pi = await stripe().paymentIntents.create(intentParams(order, customer), {
-    idempotencyKey: `${order.id}-${order.quote.expiresAt}`,
+    idempotencyKey: `${order.id}-${order.quote.expiresAt}-card${cardTotal(order)}`,
   });
   order.stripePaymentIntentId = pi.id;
   store.save();
@@ -164,12 +168,13 @@ export async function settleIntent(paymentIntentId: string): Promise<{ paid: boo
   const pi = await stripe().paymentIntents.retrieve(paymentIntentId, { expand: ["payment_method", "latest_charge.balance_transaction"] });
   const order = store.orders.get(String(pi.metadata?.orderId ?? ""));
   if (!order) return { paid: false };
-  if (pi.status !== "succeeded" || pi.currency !== "eur" || pi.amount !== order.quote.totalCents) {
+  const pm = typeof pi.payment_method === "object" ? pi.payment_method : null;
+  const isBank = pm?.type === "customer_balance";
+  const expected = isBank ? order.quote.totalCents : cardTotal(order);
+  if (pi.status !== "succeeded" || pi.currency !== "eur" || pi.amount !== expected) {
     return { paid: order.status !== "awaiting_payment", order };
   }
-  const pm = typeof pi.payment_method === "object" ? pi.payment_method : null;
   const last4 = pm?.card?.last4;
-  const isBank = pm?.type === "customer_balance";
   const wallet = pm?.card?.wallet?.type;
   if (last4 && !isBank) store.user(order.senderPhone).savedCard = `•••• ${last4}`;
   // Real processing fee Stripe charged (test mode computes it like live). Only used when it's in euros.
@@ -177,7 +182,7 @@ export async function settleIntent(paymentIntentId: string): Promise<{ paid: boo
   const bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
   applyFee(order, bt);
   const how = isBank ? "SEPA bank transfer" : wallet ? `${wallet.replace("_", " ")} •••• ${last4}` : last4 ? `card •••• ${last4}` : "Stripe";
-  markPaid(order, `Stripe test payment, ${how} (${pi.id})`);
+  markPaid(order, `Stripe test payment, ${how} (${pi.id})`, isBank ? 0 : cardExtraCents(order.quote, config.cardExtraPercent));
   return { paid: true, order };
 }
 

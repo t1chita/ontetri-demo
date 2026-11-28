@@ -119,7 +119,8 @@ function summary(s) {
       <div class="row"><span>გზავნით</span><span>${eur(q.amountCents)}</span></div>
       ${rateRow}
       <div class="row"><span>საკომისიო (${feePct(q)}%)</span><span>${eur(q.feeCents)}</span></div>
-      <div class="row total"><span>სულ გადასახდელი</span><span>${eur(q.totalCents)}</span></div>
+      <div class="row total"><span>სულ გადასახდელი<small>საბანკო გადარიცხვით</small></span><span>${eur(q.totalCents)}</span></div>
+      ${s.cardTotalCents > q.totalCents ? `<div class="row"><span>ბარათით<small>+${s.cardExtraPercent}% ბარათის საკომისიო</small></span><span>${eur(s.cardTotalCents)}</span></div>` : ""}
     </div>
     ${s.status === "awaiting_payment" ? `<div class="lockbar">${ICON.clock}<span>კურსი დაფიქსირებულია</span><div class="bar"><i id="bar"></i></div><time id="left">--:--</time></div>` : ""}
   </section>`;
@@ -138,15 +139,15 @@ function kycStep() {
 }
 
 function payStep(s) {
-  const total = eur(s.quote.totalCents);
+  const total = eur(s.cardTotalCents ?? s.quote.totalCents); // card price; bank transfer shows its own amount
   const saved = s.savedCard && !showOther
     ? `<button class="btn saved" id="savedBtn" type="button">${ICON.card} გადახდა ${esc(s.savedCard)}-ით · ${total}</button>
        <button class="linkish" id="otherBtn" type="button">სხვა ბარათით ან Apple Pay / Google Pay</button>`
     : "";
   const methods = s.savedCard && !showOther ? "" : s.mode === "stripe"
     ? `<div class="paytabs" role="tablist">
-         <button type="button" role="tab" id="tabBank" aria-selected="${payTab === "bank"}">${ICON.bank} საბანკო გადარიცხვა<small>ყველაზე იაფი</small></button>
-         <button type="button" role="tab" id="tabCard" aria-selected="${payTab === "card"}">${ICON.card} ბარათი<small>Apple Pay / Google Pay</small></button>
+         <button type="button" role="tab" id="tabBank" aria-selected="${payTab === "bank"}">${ICON.bank} საბანკო გადარიცხვა<small>ყველაზე იაფი · ${eur(s.quote.totalCents)}</small></button>
+         <button type="button" role="tab" id="tabCard" aria-selected="${payTab === "card"}">${ICON.card} ბარათი<small>${total} · Apple Pay / Google Pay</small></button>
        </div>
        ${payTab === "bank" ? `<div id="bankBox"><p class="muted">იტვირთება…</p></div>` : `
        <div id="express"></div>
@@ -311,7 +312,7 @@ function threeDs(challengeId, btn) {
   bg.className = "sheet-bg";
   bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t3ds">
     <h2 id="t3ds">ბანკი ადასტურებს გადახდას</h2>
-    <div class="bank">სატესტო ბანკი · 3-D Secure · ${eur(state.quote.totalCents)} OnTetri-ს</div>
+    <div class="bank">სატესტო ბანკი · 3-D Secure · ${eur(state.cardTotalCents ?? state.quote.totalCents)} OnTetri-ს</div>
     <div class="field"><label for="code">კოდი SMS-იდან (სატესტო: 123456)</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
     <p class="error" id="err3" role="alert"></p>
     <button class="btn" id="ok3">დადასტურება</button>

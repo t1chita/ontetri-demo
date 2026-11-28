@@ -47,6 +47,8 @@ export const config = {
   publicUrl: (process.env.PUBLIC_URL || "http://localhost:3000").replace(/\/$/, ""),
   feePercent: num("FEE_PERCENT", 1.0),
   feeMinEur: num("FEE_MIN_EUR", 1.0),
+  /** Extra percent when paying by card (bank transfer is the base price; EU bans card surcharges above cost, a cheaper bank price is fine). */
+  cardExtraPercent: num("CARD_EXTRA_PERCENT", 1.0),
   quoteTtlMinutes: num("QUOTE_TTL_MINUTES", 10),
   /** Per-transfer limits in euros, enforced in code (never by the AI). */
   maxTransferEur: num("MAX_TRANSFER_EUR", 1000),

@@ -1,4 +1,4 @@
-import { Quote } from "./domain/fees.js";
+import { Quote, cardTotalCents } from "./domain/fees.js";
 import { formatAmount, formatEur, formatGel } from "./domain/money.js";
 import { config } from "./config.js";
 import { OrderStatus } from "./domain/order.js";
@@ -10,6 +10,8 @@ import { dat, erg, first, forName, gen } from "./names.js";
  * Full name on first mention (the phone question), first name after that (first()).
  */
 /** Example hint on its own last line, in WhatsApp italics (the closest WhatsApp has to faded hint text). */
+const cardLine = (q: Quote) =>
+  config.cardExtraPercent > 0 ? [`• ბარათით: ${formatEur(cardTotalCents(q, config.cardExtraPercent))} (+${config.cardExtraPercent}%)`] : [];
 const ex = (example: string) => `\n_მაგ.: ${example}_`;
 
 export const ka = {
@@ -43,7 +45,8 @@ export const ka = {
         `• ${name} მიიღებს: ${formatGel(q.payoutCents)}`,
         `• კურსი: 1 € = ${q.rate.toFixed(4)} ₾ (ეროვნული ბანკის კურსი, დანამატის გარეშე)`,
         `• თქვენ იხდით: ${formatEur(q.amountCents)} + საკომისიო ${formatEur(q.feeCents)} (${config.feePercent}%)`,
-        `• სულ გადასახდელი: ${formatEur(q.totalCents)}`,
+        `• სულ გადასახდელი: ${formatEur(q.totalCents)} (საბანკო გადარიცხვით)`,
+        ...cardLine(q),
         `ფასი ფიქსირებულია ${config.quoteTtlMinutes} წუთით.`,
       ].join("\n");
     }
@@ -51,7 +54,8 @@ export const ka = {
       "გადაამოწმეთ:",
       `• გზავნით: ${formatEur(q.amountCents)}`,
       `• საკომისიო: ${formatEur(q.feeCents)} (${config.feePercent}%)`,
-      `• სულ გადასახდელი: ${formatEur(q.totalCents)}`,
+      `• სულ გადასახდელი: ${formatEur(q.totalCents)} (საბანკო გადარიცხვით)`,
+      ...cardLine(q),
     ];
     if (q.payoutCurrency === "GEL" && q.rate) {
       lines.push(`• კურსი: 1 € = ${q.rate.toFixed(4)} ₾ (ეროვნული ბანკის კურსი, დანამატის გარეშე)`);
@@ -84,7 +88,7 @@ export const ka = {
   recipientHelp: "აქ მიიღებთ შეტყობინებას, როცა ფული ჩაგერიცხებათ. თანხის მიღების შემდეგ დააჭირეთ „მივიღე“.",
   help:
     "OnTetri: ფულს აგზავნით WhatsApp-იდან, იხდით ბარათით დაცულ გვერდზე, ოჯახს კი თანხა წუთებში ერიცხება ბარათზე.\n" +
-    `საკომისიო: ${config.feePercent}% (მინ. ${formatEur(Math.round(config.feeMinEur * 100))}). კურსი: ეროვნული ბანკის, დანამატის გარეშე.\n` +
+    `საკომისიო: ${config.feePercent}% (მინ. ${formatEur(Math.round(config.feeMinEur * 100))}) საბანკო გადარიცხვით${config.cardExtraPercent > 0 ? `, ბარათით +${config.cardExtraPercent}%` : ""}. კურსი: ეროვნული ბანკის, დანამატის გარეშე.\n` +
     "ადამიანთან საუბარი გსურთ? დაწერეთ „ოპერატორი“.",
   operator: "ოპერატორს შევატყობინე — მალე მოგწერთ ქართულად.",
   notUnderstood: "ვერ გავიგე. მომწერეთ, რამდენს და ვის უგზავნით." + ex("300 ევრო გოჩა ბაინდურაძეს"),

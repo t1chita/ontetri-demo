@@ -69,6 +69,17 @@ export function buildQuote(args: {
   };
 }
 
+/** Extra fee for paying by card, on top of the quote (bank transfer price). */
+export function cardExtraCents(q: Pick<Quote, "amountCents">, percent: number): Cents {
+  if (!(percent > 0)) return 0;
+  return Math.round((q.amountCents * percent) / 100);
+}
+
+/** What the sender pays when choosing card. */
+export function cardTotalCents(q: Pick<Quote, "amountCents" | "totalCents">, percent: number): Cents {
+  return q.totalCents + cardExtraCents(q, percent);
+}
+
 export function isQuoteExpired(q: Quote, now = new Date()): boolean {
   return now.getTime() > new Date(q.expiresAt).getTime();
 }
