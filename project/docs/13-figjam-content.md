@@ -334,3 +334,28 @@ Image for the board: `docs/assets/sources.png`. Links in an image can't be click
 - Survey (3 answers, none from Italy): **OURS** (Google Form → Responses, private) · public form https://forms.gle/PiNqPDrMTXHjWMbT8
 - Live prices €303 / €306: **LINK** https://ontetri-production.up.railway.app/api/public/quote?amount=300
 - 75 tests: **OURS** (private repo github.com/t1chita/ontetri-demo) · website https://ontetri.lovable.app
+
+---
+
+## L. What to learn, what to look at, where to read it
+
+Image for the board: `docs/assets/learning-map.png`. Not legal advice: use it to prepare questions for a fintech lawyer and partners. Links checked 28 Nov 2026.
+
+### 1. Learn first (before partner and lawyer calls)
+- **PSD2, money remittance and payment institutions.** EU payment law; money remittance is Annex I point 6; safeguarding Art. 10; agents Art. 19. Decides licence vs agent vs technical provider. https://eur-lex.europa.eu/eli/dir/2015/2366/oj
+- **PSD3 / PSR (coming).** Replaces PSD2; remittance capital €20k → €40k. https://finance.ec.europa.eu/publications/financial-data-access-and-payments-package_en
+- **Agents and the OAM register (Italy).** Our biggest open question: technical provider or agent? https://www.organismo-am.it/ · Banca d'Italia: https://www.bancaditalia.it/compiti/vigilanza/intermediari/index.html
+- **AML / KYC.** Identify senders, screen sanctions/PEPs, report suspicious activity. EU AML Regulation https://eur-lex.europa.eu/eli/reg/2024/1624/oj · AMLA https://www.amla.europa.eu · Georgia's Financial Monitoring Service https://fms.gov.ge
+
+### 2. Learn next (digital euro rail and Georgia)
+- **MiCA.** EU crypto law; EURC is an e-money token (EMT); holding/transferring crypto for customers needs CASP authorisation. https://eur-lex.europa.eu/eli/reg/2023/1114/oj · ESMA: https://www.esma.europa.eu/esmas-activities/digital-finance-and-innovation/markets-crypto-assets-regulation-mica
+- **EBA on PSD2 + MiCA overlap.** Transferring EMTs for customers may also need a PSD2 licence. https://eba.europa.eu/sites/default/files/2025-07/bde8c438-bb3f-4343-a158-f42b7afc9650/EBA%20Op%202025%2008%20%28No-Action%20letter%20on%20PSD2-MICA%20interplay%29.pdf · summary: https://www.ashurst.com/en/insights/when-do-crypto-firms-need-additional-eu-licences-for-stablecoin-transfers
+- **Travel Rule (Transfer of Funds Regulation).** Sender/recipient data travels with each crypto transfer. https://eur-lex.europa.eu/eli/reg/2023/1113/oj
+- **Georgia: payment services and VASPs.** Law https://matsne.gov.ge/en/document/view/1673253 · NBG https://nbg.gov.ge/en/page/law-on-payment-services · VASPs https://nbg.gov.ge/en/page/virtual-asset-service-providers-vasps (check our exchange partner is registered)
+
+### 3. Good to know (product rules and market)
+- **Strong Customer Authentication / 3-D Secure.** PSD2 Art. 97 + EBA standards. https://eur-lex.europa.eu/eli/reg_del/2018/389/oj
+- **SEPA Instant + card fee cap.** https://eur-lex.europa.eu/eli/reg/2024/886/oj · https://eur-lex.europa.eu/eli/reg/2015/751/oj
+- **GDPR.** Waitlist, chats, ID documents; processors Meta, Groq, Sumsub, Lovable. https://eur-lex.europa.eu/eli/reg/2016/679/oj
+- **WhatsApp Business rules.** https://business.whatsapp.com/policy · pricing https://developers.facebook.com/docs/whatsapp/pricing
+- **Remittance prices and market.** https://remittanceprices.worldbank.org (blocks automated checks, opens in a browser) · NBG Money Transfers GE https://reports.nbg.gov.ge/f1a77cc6-e0e0-4ce1-b184-238b773e44f2/c69faf55-3aa3-403b-95c8-82bb6b8bf92c
