@@ -1,0 +1,11 @@
+node_modules
+.env
+.env.*
+!.env.example
+.data
+.data-test
+.archive-*
+.bin
+.git
+*.backup.json
+.DS_Store

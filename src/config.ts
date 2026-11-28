@@ -68,6 +68,8 @@ export const config = {
     displayNumber: (process.env.WHATSAPP_DISPLAY_NUMBER || "15551504423").replace(/\D/g, ""),
   },
   dataDir: process.env.DATA_DIR || ".data",
+  /** When set, the simulator, admin screen and their APIs ask for this password (HTTP Basic, any user name). Set it on any public host. */
+  adminPassword: process.env.ADMIN_PASSWORD || "",
   /** Pause between pipeline steps so the demo audience can follow along. */
   pipelineDelayMs: num("PIPELINE_DELAY_MS", 1200),
 };

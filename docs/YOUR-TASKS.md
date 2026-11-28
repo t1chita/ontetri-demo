@@ -77,20 +77,26 @@ The pay page works without Stripe (simulated card form). With Stripe test keys i
 npm run solana:setup
 ```
 
-If the airdrop fails (devnet faucet is often busy), open https://faucet.solana.com, paste the company wallet address the script printed, request 1 SOL, and run the script again. Then set `SOLANA_MODE=devnet` in `.env` and restart.
+Solana's faucet no longer gives test SOL to scripts. Open https://faucet.solana.com, sign in with GitHub, request devnet SOL for the company wallet `E5C7qRPybctQJZT3ZzyQG3XCLnaYk5sVaCzWAB9AuQxs` (printed by the script), and run the script again. Then set `SOLANA_MODE=devnet` in `.env` and restart.
 
 **Done when:** the admin screen shows a **view on Solana Explorer** link that opens a real devnet transaction.
 
-## 6. GitHub repo (5 min)
+## 6. GitHub repo (done)
 
-Create a private repo on GitHub (e.g. `ontetri-demo`) and tell me its name. I'll push the code and keep working there with pull requests.
+Private repo: https://github.com/t1chita/ontetri-demo. New work arrives as pull requests.
 
 ## 7. Before the pitch
 
 - Take fresh screenshots of Ria's WhatsApp bot failing on "59 - Georgia".
 - Rehearse `docs/DEMO-SCRIPT.md` twice with a timer.
 - Record a backup screen video of the full flow in case the Wi-Fi fails.
-- Optional: host it online (Railway works well for an Express app) so judges can try the simulator.
+- Host it at a permanent address so links stop changing: follow `docs/HOSTING.md` (needs your OK and a hosting account).
+- Submit the Georgian WhatsApp templates in `docs/WHATSAPP-TEMPLATES.md` once the domain is fixed.
+
+## 7b. Decisions only you can make
+
+- **Fee.** At 1% a €300 card payment loses about €3.30 (card fee ~1.5% + €0.25, exchange spread ~0.5%). Options: ~2% fee, pay-by-bank (SEPA Instant), or a better partner rate.
+- **Stripe account country.** The test account settles in Swiss francs, which made the test fee 5.4%. A real account must be EU with EUR settlement.
 
 ## 8. In parallel (business)
 
@@ -100,6 +106,7 @@ Create a private repo on GitHub (e.g. `ontetri-demo`) and tell me its name. I'll
 ## Known gaps (fine for a demo, needed before real money)
 
 - WhatsApp webhook signature check (`X-Hub-Signature-256`)
+- Set `ADMIN_PASSWORD` on any public host (protects `/simulator` and `/admin`)
 - Real ID check (Sumsub/Veriff) and AML screening
 - On-ramp partner's hosted card form instead of the test form
 - Postgres instead of the JSON file in `.data/`
