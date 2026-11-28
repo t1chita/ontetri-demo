@@ -38,6 +38,7 @@ public/              simulator, payment page, recipient page, admin (plain HTML,
 scripts/solana-setup.ts   creates devnet wallet + test euro token
 tests/               vitest
 website/             Lovable website (TanStack Start + Supabase), excluded from backend tests and Docker. Don't change its design or UX flow
+project/             snapshot of the planning folder (docs, FigJam content, market data, business plan, old site); excluded from tests and Docker
 ```
 
 ## Commands
