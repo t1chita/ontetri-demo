@@ -14,6 +14,9 @@ Read `README.md` and `docs/ARCHITECTURE.md` first. Product context lives one lev
 - **Transfer limits are code, not AI:** `MAX_TRANSFER_EUR` (default 1000) and `MIN_TRANSFER_EUR` (default 10), checked in `conversation.ts`.
 - The sender gives only the recipient's name and phone. The recipient adds their own card/IBAN.
 - Lari conversion uses the NBG official rate with no margin. Euro payout means no conversion.
+- **Price:** bank transfer 1% (min €1); card pays `CARD_EXTRA_PERCENT` (default 1) on top, so 2%. Helpers `cardExtraCents` / `cardTotalCents` in `src/domain/fees.ts`. The card extra is booked to `fee_revenue` in the ledger.
+- **Circle runs only with a sandbox key** (`SAND_...`); live keys are refused. Never move real money from this demo.
+- **Never commit keys.** They live only in `.env` (local) and Railway variables.
 - Default Claude model is `claude-opus-5-5` (set `CLAUDE_MODEL` to change).
 
 ## Layout
@@ -26,15 +29,19 @@ src/
   copy.ts            Georgian chat text
   agent/             LLM extraction: Groq (groq.ts) or Claude (claude.ts), shared prompt (prompt.ts), offline rule parser (rules.ts)
   domain/            money, fees/quotes, orders, ledger, store
-  chain/solana.ts    devnet or simulated token transfer
-  partners/          simulated Georgian exchange + payout, card/IBAN validation
+  chain/             circle.ts (EURC mint, sandbox) + solana.ts (devnet or simulated transfer)
+  payments/          service.ts (mark paid), stripe.ts (bank transfer + card, test mode), tink.ts (pay by bank, sandbox)
+  partners/          simulated Georgian exchange + payout
   channels/          bus (simulator + live events), WhatsApp Cloud API
   rates/nbg.ts       NBG official EUR/GEL rate
 public/              simulator, payment page, recipient page, admin (plain HTML, no build step)
 scripts/solana-setup.ts   creates devnet wallet + test euro token
 tests/               vitest
+website/             Lovable website (TanStack Start + Supabase), excluded from backend tests and Docker. Don't change its design or UX flow
 ```
 
 ## Commands
 
 `npm run dev` · `npm test` · `npm run typecheck` · `npm run solana:setup`
+
+Deploy: `railway up` from the Mac (Railway has no GitHub access). Live at https://ontetri-production.up.railway.app.
