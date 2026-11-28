@@ -5,8 +5,8 @@ import { config } from "./config.js";
 import { store } from "./state.js";
 import { bus } from "./channels/bus.js";
 import { handleIncoming } from "./conversation.js";
-import { parseWebhook, reengage } from "./channels/whatsapp.js";
-import { isFirstDelivery, runInOrder, verifyMetaSignature } from "./channels/webhook-guard.js";
+import { markReadAndTyping, parseWebhook, reengage } from "./channels/whatsapp.js";
+import { checkRate, isFirstDelivery, runInOrder, verifyMetaSignature } from "./channels/webhook-guard.js";
 
 type RawRequest = express.Request & { rawBody?: Buffer };
 import { Order, statusLabel } from "./domain/order.js";
@@ -344,6 +344,10 @@ app.get("/webhooks/whatsapp", (req, res) => {
   res.sendStatus(403);
 });
 
+const WA_TEXT_ONLY =
+  "ჯერჯერობით მხოლოდ ტექსტს ვკითხულობ 🙏 ფოტოს, ხმოვანს და სტიკერს ვერ ვხედავ.\n\nმომწერეთ, მაგალითად: „300 ევრო ანას“";
+const WA_TOO_FAST = "ძალიან ბევრი შეტყობინება ერთად 🙂 ერთ წუთში ისევ მომწერეთ.";
+
 app.post("/webhooks/whatsapp", (req, res) => {
   // Only Meta can talk to the bot: reject bodies without a valid X-Hub-Signature-256 when WHATSAPP_APP_SECRET is set.
   if (!verifyMetaSignature((req as RawRequest).rawBody, req.header("x-hub-signature-256"), config.whatsapp.appSecret)) {
@@ -375,6 +379,17 @@ app.post("/webhooks/whatsapp", (req, res) => {
       continue;
     }
     bus.markWhatsApp(m.from);
+    const rate = checkRate(m.from, config.whatsapp.perMinuteLimit);
+    if (rate !== "ok") {
+      console.warn(`[webhook] ${m.from} over ${config.whatsapp.perMinuteLimit} messages/min, skipped`);
+      if (rate === "limited") bus.send({ to: m.from, text: WA_TOO_FAST }).catch((e) => console.warn("send failed:", e.message));
+      continue;
+    }
+    if (m.id) void markReadAndTyping(m.id);
+    if (!m.readable) {
+      bus.send({ to: m.from, text: WA_TEXT_ONLY }).catch((e) => console.warn("send failed:", e.message));
+      continue;
+    }
     // One person's messages are handled one after another, so two quick taps can't race on the same draft.
     runInOrder(m.from, () => handleIncoming(m.from, m.text, names[m.from])).catch((e) =>
       console.error("handleIncoming failed:", e),

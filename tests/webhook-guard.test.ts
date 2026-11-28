@@ -34,3 +34,15 @@ describe("per-sender ordering", () => {
     expect(done).toEqual(["first", "second"]);
   });
 });
+
+describe("per-phone message limit", () => {
+  it("allows the limit, warns once, then stays silent, and resets after a minute", async () => {
+    const { checkRate } = await import("../src/channels/webhook-guard.js");
+    const t = 1_000_000;
+    expect(checkRate("+392", 2, t)).toBe("ok");
+    expect(checkRate("+392", 2, t + 1)).toBe("ok");
+    expect(checkRate("+392", 2, t + 2)).toBe("limited");
+    expect(checkRate("+392", 2, t + 3)).toBe("silent");
+    expect(checkRate("+392", 2, t + 61_000)).toBe("ok");
+  });
+});
