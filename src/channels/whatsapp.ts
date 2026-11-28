@@ -98,18 +98,19 @@ export async function reengage(phone: string) {
   return true;
 }
 
-/** Pulls (from, text) pairs out of a WhatsApp webhook body. Button taps return the button id. */
-export function parseWebhook(body: any): { from: string; text: string }[] {
-  const out: { from: string; text: string }[] = [];
+/** Pulls (from, text, id) out of a WhatsApp webhook body. Button taps return the button id; `id` is Meta's message id. */
+export function parseWebhook(body: any): { from: string; text: string; id?: string }[] {
+  const out: { from: string; text: string; id?: string }[] = [];
   for (const entry of body?.entry ?? []) {
     for (const change of entry.changes ?? []) {
       for (const m of change.value?.messages ?? []) {
         const from = `+${m.from}`;
-        if (m.type === "text") out.push({ from, text: m.text.body });
+        const id: string | undefined = typeof m.id === "string" ? m.id : undefined;
+        if (m.type === "text") out.push({ from, text: m.text.body, id });
         else if (m.type === "interactive" && m.interactive?.button_reply)
-          out.push({ from, text: m.interactive.button_reply.id });
-        else if (m.type === "button") out.push({ from, text: m.button.payload ?? m.button.text });
-        else out.push({ from, text: `[${m.type}]` });
+          out.push({ from, text: m.interactive.button_reply.id, id });
+        else if (m.type === "button") out.push({ from, text: m.button.payload ?? m.button.text, id });
+        else out.push({ from, text: `[${m.type}]`, id });
       }
     }
   }
