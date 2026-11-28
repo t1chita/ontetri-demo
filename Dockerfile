@@ -8,8 +8,8 @@ RUN npm ci --include=dev && npm cache clean --force
 COPY . .
 # Orders, chats and the ledger are a JSON snapshot here; mount a volume at /data to keep them across deploys.
 ENV DATA_DIR=/data
-RUN mkdir -p /data && chown -R node:node /data /app
-USER node
+RUN mkdir -p /data
+# Runs as root: Railway mounts volumes owned by root, so a non-root user can't write /data/store.json.
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["npm", "start"]
