@@ -12,6 +12,7 @@ import { app } from "../src/server.js";
 import { stripeConfig } from "../src/config.js";
 import { checkExpiry, luhnOk } from "../src/payments/service.js";
 import { _setStripeClient, settleIntent } from "../src/payments/stripe.js";
+import { cardTotalCents } from "../src/domain/fees.js";
 
 const NANA = "+393331234567";
 const lastTo = (phone: string) => bus.lines.filter((l) => l.to === phone && l.direction === "out").at(-1)!;
@@ -131,13 +132,15 @@ describe("Stripe (mocked)", () => {
     const { token } = await orderLink();
     const o = orderOf(token);
     const pi = (over: object) => ({
-      id: "pi_test", status: "succeeded", currency: "eur", amount: o.quote.totalCents, metadata: { orderId: o.id },
+      id: "pi_test", status: "succeeded", currency: "eur", amount: cardTotalCents(o.quote, 1), metadata: { orderId: o.id },
       payment_method: { card: { last4: "4242", wallet: null } }, ...over,
     });
     const retrieve = vi.fn();
     _setStripeClient({ paymentIntents: { retrieve } });
 
     retrieve.mockResolvedValueOnce(pi({ amount: 100 })); // wrong amount
+    expect((await settleIntent("pi_test")).paid).toBe(false);
+    retrieve.mockResolvedValueOnce(pi({ amount: o.quote.totalCents })); // card paid only the bank-transfer price
     expect((await settleIntent("pi_test")).paid).toBe(false);
     retrieve.mockResolvedValueOnce(pi({ status: "processing" }));
     expect((await settleIntent("pi_test")).paid).toBe(false);
@@ -226,5 +229,16 @@ describe("Tink pay by bank (mocked)", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+});
+
+describe("card extra fee", () => {
+  it("adds 1% for card on top of the bank-transfer price", async () => {
+    const { buildQuote, cardExtraCents, cardTotalCents: total } = await import("../src/domain/fees.js");
+    const q = buildQuote({ amountCents: 30000, payoutCurrency: "GEL", eurGel: 2.8406, rateSource: "NBG", policy: { percent: 1, minCents: 100 }, ttlMinutes: 10 });
+    expect(q.totalCents).toBe(30300); // bank transfer
+    expect(cardExtraCents(q, 1)).toBe(300);
+    expect(total(q, 1)).toBe(30600); // card
+    expect(total(q, 0)).toBe(30300);
   });
 });

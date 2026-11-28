@@ -67,7 +67,8 @@ describe("end-to-end transfer (simulator, rules, simulated Solana)", () => {
     expect(store.orders.get(orderId)!.status).toBe("confirmed");
     expect(lastTo(NANA).text).toContain("დაადასტურა");
     expect(store.ledger.isBalanced()).toBe(true);
-    expect(store.ledger.balance("fee_revenue")).toBe(-300);
+    // €3 fee (1%) + €3 card extra (+1%): this test pays by card.
+    expect(store.ledger.balance("fee_revenue")).toBe(-600);
 
     // Repeat in one message uses the saved recipient and currency.
     await handleIncoming(NANA, "იგივე");

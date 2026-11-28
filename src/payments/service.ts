@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { config } from "../config.js";
 import { store } from "../state.js";
 import { bus } from "../channels/bus.js";
-import { buildQuote, isQuoteExpired } from "../domain/fees.js";
+import { buildQuote, cardExtraCents, isQuoteExpired } from "../domain/fees.js";
 import { toCents } from "../domain/money.js";
 import { Order, transition } from "../domain/order.js";
 import { getEurGel } from "../rates/nbg.js";
@@ -103,8 +103,9 @@ export async function requote(order: Order): Promise<boolean> {
 }
 
 /** The one place an order becomes paid. Idempotent: a second call (webhook + return page) does nothing. */
-export function markPaid(order: Order, note: string): boolean {
+export function markPaid(order: Order, note: string, cardExtra = 0): boolean {
   if (order.status !== "awaiting_payment") return false;
+  if (cardExtra > 0) order.cardExtraCents = cardExtra;
   transition(order, "paid", note);
   console.log(`[payment] ${order.id} paid: ${note}`);
   store.save();
@@ -179,11 +180,11 @@ export function payWithSavedTestCard(order: Order) {
   assertPayable(order);
   const u = store.user(order.senderPhone);
   if (!u.savedCard) throw new PayError(400, msg.noSavedCard);
-  markPaid(order, `Card payment ${u.savedCard}, saved card (test mode)`);
+  markPaid(order, `Card payment ${u.savedCard}, saved card (test mode)`, cardExtraCents(order.quote, config.cardExtraPercent));
 }
 
 function finishTestCard(order: Order, last4: string, save: boolean) {
   const u = store.user(order.senderPhone);
   if (save) u.savedCard = `•••• ${last4}`;
-  markPaid(order, `Card payment •••• ${last4} (test mode)`);
+  markPaid(order, `Card payment •••• ${last4} (test mode)`, cardExtraCents(order.quote, config.cardExtraPercent));
 }
