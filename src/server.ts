@@ -24,6 +24,7 @@ import { resumeWaitingOrders, runAfterPayment } from "./pipeline.js";
 import { getEurGel } from "./rates/nbg.js";
 import { getMarket } from "./rates/market.js";
 import { describeProvider } from "./agent/index.js";
+import { requireAdmin } from "./auth.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, "..", "public");
@@ -48,8 +49,15 @@ app.post("/webhooks/stripe", express.raw({ type: "application/json" }), async (r
 
 app.use(express.json({ limit: "2mb" }));
 
+// Health check for the hosting platform. Public, says nothing about orders.
+app.get("/healthz", (_req, res) => res.json({ ok: true }));
+
+// The simulator and the admin screen show every chat and order, so on a public host they sit behind ADMIN_PASSWORD.
+// Payment (/pay), recipient (/r), privacy and the webhooks stay public: real users and Meta/Stripe need them.
+app.use(["/simulator", "/admin", "/api/sim", "/api/admin", "/api/events"], requireAdmin);
+
 // ---------- Pages ----------
-app.get("/", (_req, res) => res.redirect("/simulator"));
+app.get("/", requireAdmin, (_req, res) => res.redirect("/simulator"));
 app.get("/simulator", (_req, res) => res.sendFile(path.join(publicDir, "simulator.html")));
 app.get("/admin", (_req, res) => res.sendFile(path.join(publicDir, "admin.html")));
 app.get("/privacy", (_req, res) => res.sendFile(path.join(publicDir, "privacy.html")));
