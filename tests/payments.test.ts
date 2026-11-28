@@ -200,3 +200,31 @@ describe("public quote API", () => {
     }
   });
 });
+
+describe("Tink pay by bank (mocked)", () => {
+  beforeEach(() => {
+    store.reset();
+    bus.clear();
+  });
+
+  it("marks the order paid only after Tink reports the transfer as executed", async () => {
+    const { settleTink } = await import("../src/payments/tink.js");
+    const { token } = await orderLink();
+    const o = orderOf(token);
+    o.tinkPaymentRequestId = "pr_test";
+    const realFetch = globalThis.fetch;
+    let status = "CREATED";
+    globalThis.fetch = (async (url: string) =>
+      new Response(JSON.stringify(String(url).includes("oauth") ? { access_token: "t" } : { paymentRequestCreatedTransfers: [{ status }] }))) as typeof fetch;
+    try {
+      expect((await settleTink("pr_test")).paid).toBe(false);
+      expect(o.status).toBe("awaiting_payment");
+      status = "EXECUTED";
+      expect((await settleTink("pr_test")).paid).toBe(true);
+      expect(o.events.at(-1)!.note).toContain("Tink pay by bank");
+      expect((await settleTink("unknown")).order).toBeNull();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

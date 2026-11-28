@@ -60,6 +60,13 @@ export const config = {
   solanaMode: (process.env.SOLANA_MODE === "devnet" ? "devnet" : "simulated") as "devnet" | "simulated",
   solanaRpcUrl: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
   stripe: stripeConfig(),
+  /** Tink pay by bank (sandbox app with Italian demo banks). Off when the client id/secret are missing. */
+  tink: {
+    clientId: process.env.TINK_CLIENT_ID || "",
+    clientSecret: process.env.TINK_CLIENT_SECRET || "",
+    market: process.env.TINK_MARKET || "IT",
+    destinationIban: process.env.TINK_DESTINATION_IBAN || "NL91ABNA0417164300",
+  },
   /** EUR -> EURC on-ramp: "circle" (Circle Mint API, sandbox key = devnet) or "test-token" (our own tEURC). */
   rampProvider: (process.env.RAMP_PROVIDER === "circle" ? "circle" : "test-token") as "circle" | "test-token",
   circle: {

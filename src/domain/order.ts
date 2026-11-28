@@ -55,6 +55,8 @@ export interface Order {
   stripePaymentIntentId?: string;
   /** Stripe PaymentIntent for a SEPA bank transfer (virtual IBAN), if the sender chose that. */
   stripeBankIntentId?: string;
+  /** Tink payment request, if the sender chose pay by bank. */
+  tinkPaymentRequestId?: string;
   /** Real Stripe processing fee for this payment, from its balance transaction. */
   stripeFeeCents?: number;
   stripeFeeNote?: string; // e.g. "14.84 CHF, account settles in CHF"

@@ -8,6 +8,7 @@ import { handleIncoming } from "./conversation.js";
 import { parseWebhook, reengage } from "./channels/whatsapp.js";
 import { Order, statusLabel } from "./domain/order.js";
 import * as stripePay from "./payments/stripe.js";
+import * as tinkPay from "./payments/tink.js";
 import { statusKa } from "./copy.js";
 import {
   confirmTest3ds,
@@ -161,6 +162,8 @@ async function publicPay(order: Order) {
     savedCard,
     linkExpiresAt: order.payLinkExpiresAt,
     mode: config.stripe.enabled ? "stripe" : "simulated",
+    tink: !!(config.tink.clientId && config.tink.clientSecret),
+    tinkPending: !!order.tinkPaymentRequestId,
     publishableKey: config.stripe.enabled ? config.stripe.publishableKey : undefined,
     whatsappNumber: config.whatsapp.displayNumber,
   };
@@ -211,6 +214,38 @@ app.post(
     if (!config.stripe.enabled || !ids.length) throw new PayError(400, msg.notVerified);
     for (const id of ids) if ((await stripePay.settleIntent(id)).paid) return null;
     throw new PayError(402, msg.notVerified);
+  }),
+);
+// Tink pay by bank: returns the Tink Link URL; Tink sends the sender back to /pay/tink/callback.
+app.post(
+  "/api/pay/:token/tink",
+  payRoute(async (o) => {
+    if (!config.tink.clientId || !config.tink.clientSecret) throw new PayError(400, "ბანკით გადახდა ჯერ არ არის ჩართული.");
+    return { url: await tinkPay.tinkLinkForOrder(o) };
+  }),
+);
+app.get("/pay/tink/callback", async (req, res) => {
+  const prId = String(req.query.payment_request_id ?? "");
+  const state = String(req.query.state ?? "");
+  try {
+    const { order } = prId ? await tinkPay.settleTink(prId) : { order: null };
+    const token = order?.payToken || state;
+    if (!token) return res.status(400).send("Unknown payment");
+    const err = req.query.error ? `?tink_error=${encodeURIComponent(String(req.query.message ?? req.query.error))}` : "";
+    res.redirect(`/pay/${encodeURIComponent(token)}${err}`);
+  } catch (e) {
+    console.error("Tink callback failed:", e);
+    res.redirect(state ? `/pay/${encodeURIComponent(state)}?tink_error=check` : "/");
+  }
+});
+// The page also asks the server to re-check Tink while it waits.
+app.post(
+  "/api/pay/:token/tink/confirm",
+  payRoute(async (o) => {
+    if (!o.tinkPaymentRequestId) throw new PayError(400, msg.notVerified);
+    const r = await tinkPay.settleTink(o.tinkPaymentRequestId);
+    if (!r.paid) throw new PayError(402, msg.notVerified);
+    return null;
   }),
 );
 // SEPA bank transfer to a virtual IBAN (Stripe mode). The page polls /confirm until the money arrives.

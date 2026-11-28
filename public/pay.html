@@ -335,7 +335,10 @@ async function showBank() {
     const { bank } = await api("/bank", {});
     const row = (label, value, copyValue) => `<div class="bankrow"><span>${label}</span><b>${esc(value)}</b>
       ${copyValue ? `<button type="button" class="copy" data-copy="${esc(copyValue)}" aria-label="${label} — კოპირება">${ICON.copy}</button>` : ""}</div>`;
-    box.innerHTML = `<p class="muted" style="margin:4px 0 12px">გადარიცხეთ ზუსტად ეს თანხა თქვენი ბანკის აპიდან (bonifico istantaneo). დანიშნულებაში ჩაწერეთ კოდი — ასე ვიცნობთ თქვენს გადარიცხვას.</p>
+    const tinkBtn = state.tink ? `<button type="button" class="btn" id="tinkBtn">${ICON.bank} გადახდა ბანკის აპით</button>
+      <p class="muted" style="font-size:13px;margin:8px 0 4px;text-align:center">აირჩიეთ თქვენი იტალიური ბანკი და დაადასტურეთ აპში (Tink, სატესტო რეჟიმი)</p>
+      <div class="or">ან ხელით გადარიცხეთ</div>` : "";
+    box.innerHTML = tinkBtn + `<p class="muted" style="margin:4px 0 12px">გადარიცხეთ ზუსტად ეს თანხა თქვენი ბანკის აპიდან (bonifico istantaneo). დანიშნულებაში ჩაწერეთ კოდი — ასე ვიცნობთ თქვენს გადარიცხვას.</p>
       ${row("მიმღები", bank.accountHolder)}
       ${row("IBAN", spaced(bank.iban), bank.iban)}
       ${row("BIC", bank.bic, bank.bic)}
@@ -348,6 +351,10 @@ async function showBank() {
     box.querySelectorAll(".copy").forEach(b => b.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(b.dataset.copy); b.innerHTML = "✓"; setTimeout(() => (b.innerHTML = ICON.copy), 1500); } catch {}
     }));
+    document.getElementById("tinkBtn")?.addEventListener("click", async e => {
+      const btn = e.currentTarget; busy(btn, true, true);
+      try { const r = await api("/tink", {}); location.href = r.url; } catch (err) { setErr(err.message); busy(btn, false); }
+    });
     document.getElementById("simBtn").addEventListener("click", async e => {
       const btn = e.currentTarget; busy(btn, true, true);
       try { await api("/bank/simulate", {}); } catch (err) { setErr(err.message); busy(btn, false); }
@@ -428,6 +435,15 @@ async function poll() {
 (async () => {
   try {
     state = await api("");
+    // Back from Tink: the server already checked; if the bank is still processing, keep asking for a minute.
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("tink_error")) notice = "ბანკით გადახდა არ დასრულდა. სცადეთ თავიდან ან აირჩიეთ სხვა გზა.";
+    if (state.tinkPending && state.status === "awaiting_payment") {
+      for (let i = 0; i < 12 && state.status === "awaiting_payment"; i++) {
+        try { state = await api("/tink/confirm", {}); } catch { await new Promise(r => setTimeout(r, 5000)); }
+      }
+    }
+    if (qs.has("tink_error")) history.replaceState(null, "", location.pathname);
     // Back from a Stripe redirect (some banks): let the server check the payment.
     if (new URLSearchParams(location.search).get("payment_intent") && state.status === "awaiting_payment") {
       try { state = await api("/confirm", {}); } catch {}
