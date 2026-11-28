@@ -53,6 +53,11 @@ export interface Order {
   payLinkExpiresAt?: string;
   /** Stripe PaymentIntent for the current quote (Stripe mode only). */
   stripePaymentIntentId?: string;
+  /** Real Stripe processing fee for this payment, from its balance transaction. */
+  stripeFeeCents?: number;
+  stripeFeeNote?: string; // e.g. "14.84 CHF, account settles in CHF"
+  /** Cost breakdown of the money path, filled in as the pipeline runs. */
+  economics?: import("./economics.js").Economics;
 }
 
 export function canTransition(from: OrderStatus, to: OrderStatus): boolean {

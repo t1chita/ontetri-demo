@@ -22,6 +22,7 @@ import {
 import { parsePayoutDetails } from "./partners/exchange.js";
 import { resumeWaitingOrders, runAfterPayment } from "./pipeline.js";
 import { getEurGel } from "./rates/nbg.js";
+import { getMarket } from "./rates/market.js";
 import { describeProvider } from "./agent/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -201,6 +202,8 @@ app.get("/api/admin/state", async (_req, res) => {
       whatsapp: config.whatsapp.enabled ? "on" : "simulator only",
       feePercent: config.feePercent,
       rate,
+      market: await getMarket(),
+      payments: config.stripe.enabled ? "Stripe test mode" : "simulated card form",
     },
     orders,
     ledger: store.ledger.entries.slice(-200),

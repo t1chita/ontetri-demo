@@ -10,7 +10,7 @@ import { Cents } from "./money.js";
  *  fee_revenue          OnTetri's fee
  *  eurc_in_transit      stablecoin sent on Solana, not yet paid out
  */
-export type Account = "card_clearing" | "customer_liability" | "fee_revenue" | "eurc_in_transit";
+export type Account = "card_clearing" | "customer_liability" | "fee_revenue" | "eurc_in_transit" | "processing_costs";
 
 export interface LedgerEntry {
   id: number;
@@ -45,7 +45,7 @@ export class Ledger {
   }
 
   balances(orderId?: string): Record<Account, Cents> {
-    const accts: Account[] = ["card_clearing", "customer_liability", "fee_revenue", "eurc_in_transit"];
+    const accts: Account[] = ["card_clearing", "customer_liability", "fee_revenue", "eurc_in_transit", "processing_costs"];
     return Object.fromEntries(accts.map((a) => [a, this.balance(a, orderId)])) as Record<Account, Cents>;
   }
 

@@ -6,6 +6,9 @@ import { exchangeAndPayout } from "./partners/exchange.js";
 import { formatAmount } from "./domain/money.js";
 import { ka } from "./copy.js";
 import { config } from "./config.js";
+import { getMarket } from "./rates/market.js";
+import { computeEconomics } from "./domain/economics.js";
+import { formatEur, toCents } from "./domain/money.js";
 
 const senderName = (o: Order) => store.users.get(o.senderPhone)?.name || "თქვენი ახლობელი";
 
@@ -30,14 +33,39 @@ export async function runAfterPayment(orderId: string, opts: { stepDelayMs?: num
   // 2. On-ramp turns euros into EURC; OnTetri's wallet sends it to the Georgian exchange on Solana.
   try {
     await sleep(delay);
+    const market = await getMarket();
+    if (config.stripe.enabled && order.stripePaymentIntentId) {
+      // Real card fee from Stripe (imported here to avoid a module cycle).
+      const { fetchStripeFee } = await import("./payments/stripe.js");
+      await fetchStripeFee(order).catch((e) => console.warn("Stripe fee lookup failed:", e.message));
+    }
     const tx = await sendToExchange(q.amountCents);
-    order.chainTx = tx;
+    order.chainTx = { signature: tx.signature, explorerUrl: tx.explorerUrl, mode: tx.mode };
+    const peg = market.eurcEur ? ` (Kraken EURC/EUR ${market.eurcEur.bid.toFixed(4)}/${market.eurcEur.ask.toFixed(4)})` : "";
+    const fee = market.solEur ? `, network fee ${tx.feeLamports} lamports ≈ €${((tx.feeLamports / 1e9) * market.solEur.price).toFixed(5)}` : `, network fee ${tx.feeLamports} lamports`;
     transition(
       order,
       "on_chain",
-      tx.mode === "devnet" ? "Test EURC sent on Solana devnet" : "Stablecoin transfer (simulated)",
+      `${(q.amountCents / 100).toFixed(2)} EURC minted 1:1${peg} and sent ${tx.mode === "devnet" ? "on Solana devnet" : "(Solana simulated)"}${fee}`,
       tx.explorerUrl || undefined,
     );
+    order.economics = computeEconomics({
+      amountCents: q.amountCents,
+      feeCents: q.feeCents,
+      totalCents: q.totalCents,
+      payoutCurrency: q.payoutCurrency,
+      payoutCents: q.payoutCents,
+      nbgRate: q.rate,
+      stripeFeeCents: order.stripeFeeCents,
+      stripeFeeNote: order.stripeFeeNote,
+      onrampFeePct: config.onrampFeePct,
+      exchangeSpreadPct: config.exchangeSpreadPct,
+      payoutFeeGelCents: toCents(config.payoutFeeGel),
+      pegBid: market.eurcEur?.bid ?? null,
+      marketEurcGel: market.eurcGel?.price ?? null,
+      networkFeeLamports: tx.feeLamports,
+      solEur: market.solEur?.price ?? null,
+    });
     store.ledger.post(order.id, "EURC sent to exchange", "eurc_in_transit", "card_clearing", q.amountCents);
     save(order);
   } catch (err) {
@@ -47,13 +75,24 @@ export async function runAfterPayment(orderId: string, opts: { stepDelayMs?: num
 
   // 3. Exchange receives EURC and converts at the NBG rate (or keeps euros).
   await sleep(delay);
+  const ec = order.economics!;
+  const spread = config.exchangeSpreadPct;
   transition(
     order,
     "exchanged",
     q.payoutCurrency === "GEL"
-      ? `Converted to lari at ${q.rate?.toFixed(4)} (${q.rateSource})`
-      : "Kept in euros, no conversion",
+      ? `Exchange sold ${ec.eurcSent.toFixed(2)} EURC at ${ec.exchangeRate?.toFixed(4)} GEL (NBG ${q.rate?.toFixed(4)} minus ${spread}% spread` +
+          `${ec.marketEurcGel ? `; market EURC/GEL ${ec.marketEurcGel}` : ""}). OnTetri covers ${formatEur(ec.fxCostCents)} so the recipient gets exactly the quoted lari`
+      : `Exchange redeemed ${ec.eurcSent.toFixed(2)} EURC to EUR (${spread}% spread). OnTetri covers ${formatEur(ec.fxCostCents)}`,
   );
+  // Costs come out of OnTetri's own money; the recipient's amount never changes.
+  const costs: [string, number][] = [
+    [`Card processing (Stripe${ec.stripeFeeSource === "estimate" ? ", estimated" : ""})`, ec.stripeFeeCents],
+    ["On-ramp fee (EUR to EURC)", ec.onrampFeeCents],
+    ["Exchange spread vs NBG rate", ec.fxCostCents],
+    ["Bank payout fee", ec.payoutFeeCents],
+  ];
+  for (const [memo, cents] of costs) if (cents > 0) store.ledger.post(order.id, memo, "processing_costs", "card_clearing", cents);
   save(order);
 
   await tryPayout(order, delay);

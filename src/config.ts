@@ -53,6 +53,10 @@ export const config = {
   solanaMode: (process.env.SOLANA_MODE === "devnet" ? "devnet" : "simulated") as "devnet" | "simulated",
   solanaRpcUrl: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
   stripe: stripeConfig(),
+  /** Crypto-leg cost assumptions (see docs/ARCHITECTURE.md). Real numbers come from partner contracts. */
+  onrampFeePct: num("ONRAMP_FEE_PCT", 0), // Circle Mint: EUR->EURC 1:1 for business accounts
+  exchangeSpreadPct: num("EXCHANGE_SPREAD_PCT", 0.5), // Georgian exchange's spread vs the NBG rate (assumption)
+  payoutFeeGel: num("PAYOUT_FEE_GEL", 0), // Georgian bank payout fee per transfer (assumption)
   /** How long a payment link works. The rate lock inside it is quoteTtlMinutes and can be refreshed within this window. */
   payLinkTtlMinutes: num("PAY_LINK_TTL_MINUTES", 30),
   whatsapp: {

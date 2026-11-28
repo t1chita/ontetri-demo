@@ -89,7 +89,7 @@ export async function payWithSavedCard(order: Order): Promise<{ status: string; 
  * Called from the webhook and from the page's return; whichever comes first wins, the other is a no-op.
  */
 export async function settleIntent(paymentIntentId: string): Promise<{ paid: boolean; order?: Order }> {
-  const pi = await stripe().paymentIntents.retrieve(paymentIntentId, { expand: ["payment_method"] });
+  const pi = await stripe().paymentIntents.retrieve(paymentIntentId, { expand: ["payment_method", "latest_charge.balance_transaction"] });
   const order = store.orders.get(String(pi.metadata?.orderId ?? ""));
   if (!order) return { paid: false };
   if (pi.status !== "succeeded" || pi.currency !== "eur" || pi.amount !== order.quote.totalCents) {
@@ -99,6 +99,10 @@ export async function settleIntent(paymentIntentId: string): Promise<{ paid: boo
   const last4 = pm?.card?.last4;
   const wallet = pm?.card?.wallet?.type;
   if (last4) store.user(order.senderPhone).savedCard = `•••• ${last4}`;
+  // Real processing fee Stripe charged (test mode computes it like live). Only used when it's in euros.
+  const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
+  const bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
+  applyFee(order, bt);
   const how = wallet ? `${wallet.replace("_", " ")} •••• ${last4}` : last4 ? `card •••• ${last4}` : "Stripe";
   markPaid(order, `Stripe test payment, ${how} (${pi.id})`);
   return { paid: true, order };
@@ -112,4 +116,27 @@ export async function parseWebhook(raw: Buffer, signature: string | undefined): 
   const claimed = JSON.parse(raw.toString("utf8")) as { id?: string };
   // No secret: don't trust the body, ask Stripe for the event by id.
   return stripe().events.retrieve(String(claimed.id ?? ""));
+}
+
+/** Stores Stripe's real fee in EUR cents. A non-EUR account (e.g. CHF) is converted with Stripe's own rate. */
+function applyFee(order: Order, bt: Stripe.BalanceTransaction | null) {
+  if (!bt) return false;
+  if (bt.currency === "eur") order.stripeFeeCents = bt.fee;
+  else if (bt.exchange_rate) {
+    order.stripeFeeCents = Math.round(bt.fee / bt.exchange_rate);
+    order.stripeFeeNote = `${(bt.fee / 100).toFixed(2)} ${bt.currency.toUpperCase()}, account settles in ${bt.currency.toUpperCase()}`;
+  } else return false;
+  return true;
+}
+
+/** The balance transaction appears a moment after the charge; try a few times before giving up. */
+export async function fetchStripeFee(order: Order, tries = 4): Promise<void> {
+  if (!order.stripePaymentIntentId || order.stripeFeeCents !== undefined) return;
+  for (let i = 0; i < tries; i++) {
+    const pi = await stripe().paymentIntents.retrieve(order.stripePaymentIntentId, { expand: ["latest_charge.balance_transaction"] });
+    const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
+    const bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
+    if (applyFee(order, bt)) return;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
 }

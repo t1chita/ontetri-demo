@@ -33,6 +33,12 @@
   .tablewrap { overflow-x: auto; }
   .empty { color: var(--muted); }
   code { font-size: 12px; background: var(--glacier); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+  .econ { margin-top: 10px; font-size: 13px; }
+  .econ summary { cursor: pointer; font-weight: 600; color: var(--deep); }
+  .econ table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  .econ td { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  .econ tr.total td { font-weight: 700; border-bottom: 0; }
+  .econ .num { text-align: right; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -79,8 +85,22 @@ function renderOrder(o) {
     </div>
     <div class="flow">${flow.map(([s, label], i) => `<div class="stage ${i <= idx ? "done" : ""} ${i === idx ? "now" : ""}"><span class="dot"></span>${label}</div>`).join("")}</div>
     <div class="events">${o.events.map(e => `<div><time>${new Date(e.at).toLocaleTimeString()}</time><span>${esc(e.note)}${e.link ? ` · <a href="${esc(e.link)}" target="_blank" rel="noopener">view on Solana Explorer <svg class="ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>` : ""}</span></div>`).join("")}</div>
+    ${o.economics ? economics(o.economics) : ""}
     <p class="muted" style="font-size:12px;margin:10px 0 0">Fee ${eur(q.feeCents)} · total paid ${eur(q.totalCents)} · ${q.rate ? `rate ${q.rate.toFixed(4)} (${esc(q.rateSource)})` : "no conversion"}${o.chainTx ? ` · tx <code>${esc(o.chainTx.signature.slice(0, 20))}…</code> (${o.chainTx.mode})` : ""}${o.payoutRef ? ` · payout ${esc(o.payoutRef)}` : ""}</p>
   </article>`;
+}
+
+function economics(e) {
+  const row = (label, cents, sign = "−") => `<tr><td>${label}</td><td class="num">${cents ? sign + " " + eur(cents) : "€0.00"}</td></tr>`;
+  return `<details class="econ" open><summary>Unit economics</summary><table>
+    <tr><td>Fee paid by sender</td><td class="num">${eur(e.feeCents)}</td></tr>
+    ${row(`Card processing (${e.stripeFeeSource === "stripe" ? `real Stripe fee${e.stripeFeeNote ? ": " + esc(e.stripeFeeNote) : ""}` : "Stripe estimate 1.5% + €0.25"})`, e.stripeFeeCents)}
+    ${row("On-ramp EUR to EURC", e.onrampFeeCents)}
+    ${row(`Exchange spread vs NBG${e.exchangeRate ? ` (got ${e.exchangeRate.toFixed(4)})` : ""}`, e.fxCostCents)}
+    ${row("Bank payout fee", e.payoutFeeCents)}
+    <tr><td>Solana network fee</td><td class="num">${e.networkFeeLamports} lamports${e.networkFeeEur ? ` ≈ €${e.networkFeeEur.toFixed(5)}` : ""}</td></tr>
+    <tr class="total"><td>Net margin</td><td class="num" style="color:${e.netCents >= 0 ? "var(--ok)" : "var(--bad)"}">${e.netCents < 0 ? "−" : ""}${eur(Math.abs(e.netCents))}</td></tr>
+  </table><p class="muted" style="font-size:11px;margin:4px 0 0">${e.pegBid ? `EURC peg ${e.pegBid.toFixed(4)} (Kraken bid)` : "EURC peg: no data"}${e.marketEurcGel ? ` · market EURC/GEL ${e.marketEurcGel} (CoinGecko)` : ""}</p></details>`;
 }
 
 async function refresh() {
@@ -88,6 +108,10 @@ async function refresh() {
   settings.innerHTML = [
     `AI: ${s.settings.ai}`, `Solana: ${s.settings.solana}`, `WhatsApp: ${s.settings.whatsapp}`,
     `Fee: ${s.settings.feePercent}%`, `EUR/GEL ${s.settings.rate.eurGel.toFixed(4)} · ${s.settings.rate.source}`,
+    ...(s.settings.market?.eurcEur ? [`EURC/EUR ${s.settings.market.eurcEur.bid.toFixed(4)} / ${s.settings.market.eurcEur.ask.toFixed(4)} · Kraken live`] : []),
+    ...(s.settings.market?.eurcGel ? [`EURC/GEL ${s.settings.market.eurcGel.price} · CoinGecko`] : []),
+    ...(s.settings.market?.solEur ? [`SOL/EUR ${s.settings.market.solEur.price} · CoinGecko`] : []),
+    `Payments: ${s.settings.payments}`,
   ].map(t => `<span class="pill">${esc(t)}</span>`).join("");
   orders.innerHTML = s.orders.length ? s.orders.map(renderOrder).join("") : `<p class="empty">No transfers yet. Send one from the chat simulator.</p>`;
   balanced.innerHTML = s.ledgerBalanced ? `<span class="pill ok">balanced</span>` : `<span class="pill bad">NOT balanced</span>`;

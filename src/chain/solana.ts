@@ -8,6 +8,7 @@ export interface ChainTransfer {
   signature: string;
   explorerUrl: string;
   mode: "devnet" | "simulated";
+  feeLamports: number; // network fee actually paid (5,000 lamports is Solana's base fee per signature)
 }
 
 /** Test euro token: 6 decimals like Circle's EURC. Created by `npm run solana:setup`. */
@@ -37,7 +38,7 @@ export function saveSolanaState(s: SolanaState) {
 export async function sendToExchange(amountCents: number): Promise<ChainTransfer> {
   if (config.solanaMode === "simulated") {
     const signature = bs58.encode(crypto.randomBytes(64));
-    return { signature, explorerUrl: "", mode: "simulated" };
+    return { signature, explorerUrl: "", mode: "simulated", feeLamports: 5000 };
   }
   const state = loadSolanaState();
   if (!state) throw new Error("Solana not set up. Run: npm run solana:setup");
@@ -53,9 +54,16 @@ export async function sendToExchange(amountCents: number): Promise<ChainTransfer
   const to = await spl.getOrCreateAssociatedTokenAccount(connection, company, mint, exchange);
   const units = BigInt(amountCents) * 10n ** BigInt(TOKEN_DECIMALS - 2);
   const signature = await spl.transfer(connection, company, from.address, to.address, company, units);
+  // Read the real fee from the confirmed transaction (falls back to the base fee if the node is slow).
+  let feeLamports = 5000;
+  try {
+    const tx = await connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+    feeLamports = tx?.meta?.fee ?? feeLamports;
+  } catch {}
   return {
     signature,
     explorerUrl: `https://explorer.solana.com/tx/${signature}?cluster=devnet`,
     mode: "devnet",
+    feeLamports,
   };
 }
