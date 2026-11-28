@@ -23,7 +23,12 @@ export interface SolanaState {
 
 export function loadSolanaState(): SolanaState | null {
   const f = stateFile();
-  return fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, "utf8")) as SolanaState) : null;
+  if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, "utf8")) as SolanaState;
+  // On a host without the file (e.g. Railway), the same JSON can come from SOLANA_STATE_JSON, plain or base64.
+  const raw = process.env.SOLANA_STATE_JSON?.trim();
+  if (!raw) return null;
+  const json = raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+  return JSON.parse(json) as SolanaState;
 }
 
 export function saveSolanaState(s: SolanaState) {
