@@ -10,3 +10,4 @@ node_modules
 *.backup.json
 .DS_Store
 website
+project
