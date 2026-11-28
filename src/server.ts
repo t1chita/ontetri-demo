@@ -6,6 +6,9 @@ import { store } from "./state.js";
 import { bus } from "./channels/bus.js";
 import { handleIncoming } from "./conversation.js";
 import { parseWebhook, reengage } from "./channels/whatsapp.js";
+import { isFirstDelivery, runInOrder, verifyMetaSignature } from "./channels/webhook-guard.js";
+
+type RawRequest = express.Request & { rawBody?: Buffer };
 import { Order, statusLabel } from "./domain/order.js";
 import * as stripePay from "./payments/stripe.js";
 import * as tinkPay from "./payments/tink.js";
@@ -50,7 +53,15 @@ app.post("/webhooks/stripe", express.raw({ type: "application/json" }), async (r
   }
 });
 
-app.use(express.json({ limit: "2mb" }));
+// Keep the raw bytes too: Meta signs the exact body, so the WhatsApp signature check needs them.
+app.use(
+  express.json({
+    limit: "2mb",
+    verify: (req, _res, buf) => {
+      (req as RawRequest).rawBody = buf;
+    },
+  }),
+);
 
 // Health check for the hosting platform. Public, says nothing about orders.
 app.get("/healthz", (_req, res) => res.json({ ok: true }));
@@ -334,6 +345,11 @@ app.get("/webhooks/whatsapp", (req, res) => {
 });
 
 app.post("/webhooks/whatsapp", (req, res) => {
+  // Only Meta can talk to the bot: reject bodies without a valid X-Hub-Signature-256 when WHATSAPP_APP_SECRET is set.
+  if (!verifyMetaSignature((req as RawRequest).rawBody, req.header("x-hub-signature-256"), config.whatsapp.appSecret)) {
+    console.warn("[webhook] rejected: bad or missing X-Hub-Signature-256");
+    return res.sendStatus(401);
+  }
   res.sendStatus(200); // answer Meta fast; process after
   const kinds = (req.body?.entry ?? []).flatMap((e: any) => (e.changes ?? []).map((c: any) => c.field + (c.value?.messages ? ":message" : c.value?.statuses ? ":status" : "")));
   console.log(`[webhook] ${new Date().toISOString()} ${kinds.join(",") || "empty"}`);
@@ -353,8 +369,16 @@ app.post("/webhooks/whatsapp", (req, res) => {
     for (const c of e.changes ?? [])
       for (const ct of c.value?.contacts ?? []) names[`+${ct.wa_id}`] = ct.profile?.name;
   for (const m of parseWebhook(req.body)) {
+    // Meta re-sends a message when it doesn't hear back in time; answer each message id only once.
+    if (m.id && !isFirstDelivery(m.id)) {
+      console.log(`[webhook] duplicate ${m.id} from ${m.from} ignored`);
+      continue;
+    }
     bus.markWhatsApp(m.from);
-    handleIncoming(m.from, m.text, names[m.from]).catch((e) => console.error("handleIncoming failed:", e));
+    // One person's messages are handled one after another, so two quick taps can't race on the same draft.
+    runInOrder(m.from, () => handleIncoming(m.from, m.text, names[m.from])).catch((e) =>
+      console.error("handleIncoming failed:", e),
+    );
   }
 });
 
