@@ -59,6 +59,72 @@ export async function intentForOrder(order: Order): Promise<string> {
   return pi.client_secret!;
 }
 
+export interface BankInstructions {
+  iban: string;
+  bic: string;
+  accountHolder: string;
+  reference: string;
+  amountCents: number;
+}
+
+/**
+ * SEPA bank transfer to a virtual IBAN (Stripe "customer balance"). Each sender gets their own IBAN;
+ * the reference matches the transfer to this order. Stripe issues DE/FR/IE/NL IBANs, which any Italian
+ * bank must accept under SEPA rules. The order is marked paid when the money arrives (settleIntent).
+ */
+export async function bankTransferForOrder(order: Order): Promise<BankInstructions> {
+  assertPayable(order);
+  const user = store.user(order.senderPhone);
+  const customer = await ensureCustomer(user);
+  let pi: Stripe.PaymentIntent | null = null;
+  if (order.stripeBankIntentId) {
+    pi = await stripe().paymentIntents.retrieve(order.stripeBankIntentId);
+    if (pi.amount !== order.quote.totalCents || pi.status === "canceled") pi = null;
+  }
+  if (!pi) {
+    pi = await stripe().paymentIntents.create(
+      {
+        amount: order.quote.totalCents,
+        currency: "eur",
+        customer,
+        automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+        payment_method_data: { type: "customer_balance" },
+        payment_method_options: {
+          customer_balance: { funding_type: "bank_transfer", bank_transfer: { type: "eu_bank_transfer", eu_bank_transfer: { country: "NL" } } },
+        },
+        confirm: true,
+        description: `OnTetri transfer ${order.id} (test, bank transfer)`,
+        metadata: { orderId: order.id },
+      },
+      { idempotencyKey: `${order.id}-${order.quote.expiresAt}-bank` },
+    );
+    order.stripeBankIntentId = pi.id;
+    store.save();
+  }
+  const ins = pi.next_action?.display_bank_transfer_instructions;
+  const addr = ins?.financial_addresses?.find((a) => a.iban)?.iban;
+  if (!ins || !addr) throw new PayError(502, "საბანკო რეკვიზიტები ვერ მივიღეთ. სცადეთ ბარათით.");
+  return {
+    iban: addr.iban,
+    bic: addr.bic,
+    accountHolder: addr.account_holder_name,
+    reference: ins.reference ?? "",
+    amountCents: ins.amount_remaining ?? order.quote.totalCents,
+  };
+}
+
+/** Test mode only: pretend the sender's bank sent the transfer (Stripe's own test helper). */
+export async function simulateIncomingTransfer(order: Order) {
+  if (!config.stripe.secretKey.startsWith("sk_test_") && !config.stripe.secretKey.startsWith("rk_test_")) throw new PayError(403, "Only in test mode.");
+  const ins = await bankTransferForOrder(order);
+  const user = store.user(order.senderPhone);
+  await stripe().testHelpers.customers.fundCashBalance(user.stripeCustomerId!, {
+    amount: ins.amountCents,
+    currency: "eur",
+    reference: ins.reference,
+  });
+}
+
 /** One-tap repeat with the saved card. Returns a client secret when the bank asks for 3-D Secure. */
 export async function payWithSavedCard(order: Order): Promise<{ status: string; clientSecret?: string }> {
   assertPayable(order);
@@ -97,13 +163,14 @@ export async function settleIntent(paymentIntentId: string): Promise<{ paid: boo
   }
   const pm = typeof pi.payment_method === "object" ? pi.payment_method : null;
   const last4 = pm?.card?.last4;
+  const isBank = pm?.type === "customer_balance";
   const wallet = pm?.card?.wallet?.type;
-  if (last4) store.user(order.senderPhone).savedCard = `•••• ${last4}`;
+  if (last4 && !isBank) store.user(order.senderPhone).savedCard = `•••• ${last4}`;
   // Real processing fee Stripe charged (test mode computes it like live). Only used when it's in euros.
   const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
   const bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
   applyFee(order, bt);
-  const how = wallet ? `${wallet.replace("_", " ")} •••• ${last4}` : last4 ? `card •••• ${last4}` : "Stripe";
+  const how = isBank ? "SEPA bank transfer" : wallet ? `${wallet.replace("_", " ")} •••• ${last4}` : last4 ? `card •••• ${last4}` : "Stripe";
   markPaid(order, `Stripe test payment, ${how} (${pi.id})`);
   return { paid: true, order };
 }
@@ -131,9 +198,12 @@ function applyFee(order: Order, bt: Stripe.BalanceTransaction | null) {
 
 /** The balance transaction appears a moment after the charge; try a few times before giving up. */
 export async function fetchStripeFee(order: Order, tries = 4): Promise<void> {
-  if (!order.stripePaymentIntentId || order.stripeFeeCents !== undefined) return;
+  const ids = [order.stripeBankIntentId, order.stripePaymentIntentId].filter(Boolean) as string[];
+  if (!ids.length || order.stripeFeeCents !== undefined) return;
   for (let i = 0; i < tries; i++) {
-    const pi = await stripe().paymentIntents.retrieve(order.stripePaymentIntentId, { expand: ["latest_charge.balance_transaction"] });
+    // Whichever intent actually succeeded (bank transfer or card) carries the fee.
+    let pi = await stripe().paymentIntents.retrieve(ids[0], { expand: ["latest_charge.balance_transaction"] });
+    if (pi.status !== "succeeded" && ids[1]) pi = await stripe().paymentIntents.retrieve(ids[1], { expand: ["latest_charge.balance_transaction"] });
     const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
     const bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
     if (applyFee(order, bt)) return;

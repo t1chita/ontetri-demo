@@ -52,7 +52,7 @@ async function main() {
     await mintTo(connection, company, new PublicKey(mint), ata.address, company, 100_000n * 10n ** BigInt(TOKEN_DECIMALS));
   }
 
-  console.log("\nDone ✅");
+  console.log("\nDone.");
   console.log("Token (mint):    ", mint, `https://explorer.solana.com/address/${mint}?cluster=devnet`);
   console.log("Exchange wallet: ", exchange);
   console.log("Now set SOLANA_MODE=devnet in .env and restart the server.");

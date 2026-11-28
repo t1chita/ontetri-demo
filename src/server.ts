@@ -165,9 +165,25 @@ app.post(
 app.post(
   "/api/pay/:token/confirm",
   payRoute(async (o) => {
-    if (!config.stripe.enabled || !o.stripePaymentIntentId) throw new PayError(400, msg.notVerified);
-    const { paid } = await stripePay.settleIntent(o.stripePaymentIntentId);
-    if (!paid) throw new PayError(402, msg.notVerified);
+    const ids = [o.stripePaymentIntentId, o.stripeBankIntentId].filter(Boolean) as string[];
+    if (!config.stripe.enabled || !ids.length) throw new PayError(400, msg.notVerified);
+    for (const id of ids) if ((await stripePay.settleIntent(id)).paid) return null;
+    throw new PayError(402, msg.notVerified);
+  }),
+);
+// SEPA bank transfer to a virtual IBAN (Stripe mode). The page polls /confirm until the money arrives.
+app.post(
+  "/api/pay/:token/bank",
+  payRoute(async (o) => {
+    if (!config.stripe.enabled) throw new PayError(400, "საბანკო გადარიცხვა Stripe-ით მუშაობს.");
+    return { bank: await stripePay.bankTransferForOrder(o) };
+  }),
+);
+app.post(
+  "/api/pay/:token/bank/simulate",
+  payRoute(async (o) => {
+    if (!config.stripe.enabled) throw new PayError(400, "Stripe არ არის ჩართული.");
+    await stripePay.simulateIncomingTransfer(o);
     return null;
   }),
 );

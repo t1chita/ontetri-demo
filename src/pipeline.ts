@@ -34,7 +34,7 @@ export async function runAfterPayment(orderId: string, opts: { stepDelayMs?: num
   try {
     await sleep(delay);
     const market = await getMarket();
-    if (config.stripe.enabled && order.stripePaymentIntentId) {
+    if (config.stripe.enabled && (order.stripePaymentIntentId || order.stripeBankIntentId)) {
       // Real card fee from Stripe (imported here to avoid a module cycle).
       const { fetchStripeFee } = await import("./payments/stripe.js");
       await fetchStripeFee(order).catch((e) => console.warn("Stripe fee lookup failed:", e.message));

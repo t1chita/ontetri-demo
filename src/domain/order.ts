@@ -53,6 +53,8 @@ export interface Order {
   payLinkExpiresAt?: string;
   /** Stripe PaymentIntent for the current quote (Stripe mode only). */
   stripePaymentIntentId?: string;
+  /** Stripe PaymentIntent for a SEPA bank transfer (virtual IBAN), if the sender chose that. */
+  stripeBankIntentId?: string;
   /** Real Stripe processing fee for this payment, from its balance transaction. */
   stripeFeeCents?: number;
   stripeFeeNote?: string; // e.g. "14.84 CHF, account settles in CHF"
