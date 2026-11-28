@@ -17,7 +17,13 @@ export function _setStripeClient(c: unknown) {
 }
 
 async function ensureCustomer(user: User): Promise<string> {
-  if (user.stripeCustomerId) return user.stripeCustomerId;
+  if (user.stripeCustomerId) {
+    // After switching Stripe accounts, an old customer id no longer exists: make a new one.
+    const ok = await stripe().customers.retrieve(user.stripeCustomerId).then((c) => !("deleted" in c && c.deleted)).catch(() => false);
+    if (ok) return user.stripeCustomerId;
+    user.stripeCustomerId = undefined;
+    user.savedCard = undefined;
+  }
   const c = await stripe().customers.create({ name: user.name, metadata: { ontetri_sender: user.phone } });
   user.stripeCustomerId = c.id;
   store.save();
@@ -27,7 +33,7 @@ async function ensureCustomer(user: User): Promise<string> {
 /** The sender's saved card, if any (for the one-tap "გადახდა •••• 4242" button). */
 export async function savedCard(user: User): Promise<{ id: string; last4: string; brand: string } | null> {
   if (!user.stripeCustomerId) return null;
-  const list = await stripe().paymentMethods.list({ customer: user.stripeCustomerId, type: "card", limit: 1 });
+  const list = await stripe().paymentMethods.list({ customer: user.stripeCustomerId, type: "card", limit: 1 }).catch(() => ({ data: [] as Stripe.PaymentMethod[] }));
   const pm = list.data[0];
   return pm?.card ? { id: pm.id, last4: pm.card.last4, brand: pm.card.brand } : null;
 }
@@ -48,8 +54,8 @@ export async function intentForOrder(order: Order): Promise<string> {
   const user = store.user(order.senderPhone);
   const customer = await ensureCustomer(user);
   if (order.stripePaymentIntentId) {
-    const pi = await stripe().paymentIntents.retrieve(order.stripePaymentIntentId);
-    if (pi.amount === order.quote.totalCents && pi.status !== "canceled" && pi.client_secret) return pi.client_secret;
+    const pi = await stripe().paymentIntents.retrieve(order.stripePaymentIntentId).catch(() => null);
+    if (pi && pi.amount === order.quote.totalCents && pi.status !== "canceled" && pi.client_secret) return pi.client_secret;
   }
   const pi = await stripe().paymentIntents.create(intentParams(order, customer), {
     idempotencyKey: `${order.id}-${order.quote.expiresAt}`,
@@ -78,8 +84,8 @@ export async function bankTransferForOrder(order: Order): Promise<BankInstructio
   const customer = await ensureCustomer(user);
   let pi: Stripe.PaymentIntent | null = null;
   if (order.stripeBankIntentId) {
-    pi = await stripe().paymentIntents.retrieve(order.stripeBankIntentId);
-    if (pi.amount !== order.quote.totalCents || pi.status === "canceled") pi = null;
+    pi = await stripe().paymentIntents.retrieve(order.stripeBankIntentId).catch(() => null);
+    if (pi && (pi.amount !== order.quote.totalCents || pi.status === "canceled")) pi = null;
   }
   if (!pi) {
     pi = await stripe().paymentIntents.create(
