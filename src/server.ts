@@ -76,6 +76,7 @@ app.post("/api/sim/message", async (req, res) => {
     return res.status(400).json({ error: "from and text are required" });
   }
   res.json({ ok: true });
+  bus.markSimulator(from);
   handleIncoming(from, text.trim(), name).catch((e) => console.error("handleIncoming failed:", e));
 });
 
@@ -347,6 +348,7 @@ app.post("/webhooks/whatsapp", (req, res) => {
     for (const c of e.changes ?? [])
       for (const ct of c.value?.contacts ?? []) names[`+${ct.wa_id}`] = ct.profile?.name;
   for (const m of parseWebhook(req.body)) {
+    bus.markWhatsApp(m.from);
     handleIncoming(m.from, m.text, names[m.from]).catch((e) => console.error("handleIncoming failed:", e));
   }
 });

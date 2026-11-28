@@ -338,6 +338,8 @@ function addRecipient(user: User, name: string, phone: string): Recipient {
     inviteToken: crypto.randomBytes(8).toString("hex"),
   };
   store.recipients.set(r.id, r);
+  // A simulator sender's recipient lives in the simulator too (no real WhatsApp messages to demo numbers).
+  if (bus.isSimulator(user.phone)) bus.markSimulator(phone);
   return r;
 }
 

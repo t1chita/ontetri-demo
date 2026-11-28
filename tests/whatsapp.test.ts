@@ -39,3 +39,15 @@ describe("WhatsApp payloads", () => {
     expect(second.text.body).toContain("გადახდა €568.90: https://x.example/pay/ord_1");
   });
 });
+
+describe("simulator numbers stay in the simulator", () => {
+  it("doesn't send real WhatsApp messages to simulator-only phones", async () => {
+    const { bus } = await import("../src/channels/bus.js");
+    bus.markSimulator("+393331234567");
+    expect(bus.isSimulator("+393331234567")).toBe(true);
+    bus.markWhatsApp("+393331234567");
+    expect(bus.isSimulator("+393331234567")).toBe(false);
+    bus.markSimulator("+393331234567"); // a real WhatsApp user stays on WhatsApp
+    expect(bus.isSimulator("+393331234567")).toBe(false);
+  });
+});

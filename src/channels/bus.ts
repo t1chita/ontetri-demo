@@ -11,6 +11,20 @@ import { config } from "../config.js";
 class Bus extends EventEmitter {
   lines: ChatLine[] = [];
   private seq = 1;
+  /** Phones that only use the chat simulator: replies stay in the simulator, never go to real WhatsApp. */
+  private simPhones = new Set<string>();
+  private waPhones = new Set<string>();
+
+  markSimulator(phone: string) {
+    if (!this.waPhones.has(phone)) this.simPhones.add(phone);
+  }
+  markWhatsApp(phone: string) {
+    this.waPhones.add(phone);
+    this.simPhones.delete(phone);
+  }
+  isSimulator(phone: string) {
+    return this.simPhones.has(phone);
+  }
 
   record(direction: "in" | "out", msg: OutMessage): ChatLine {
     const line: ChatLine = { ...msg, id: this.seq++, at: new Date().toISOString(), direction };
@@ -22,7 +36,7 @@ class Bus extends EventEmitter {
 
   async send(msg: OutMessage) {
     this.record("out", msg);
-    if (config.whatsapp.enabled && !msg.to.startsWith("sim:")) {
+    if (config.whatsapp.enabled && !msg.to.startsWith("sim:") && !this.simPhones.has(msg.to)) {
       try {
         await sendWhatsApp(msg);
       } catch (err) {

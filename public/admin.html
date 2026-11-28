@@ -94,7 +94,7 @@ function economics(e) {
   const row = (label, cents, sign = "−") => `<tr><td>${label}</td><td class="num">${cents ? sign + " " + eur(cents) : "€0.00"}</td></tr>`;
   return `<details class="econ" open><summary>Unit economics</summary><table>
     <tr><td>Fee paid by sender</td><td class="num">${eur(e.feeCents)}</td></tr>
-    ${row(`Card processing (${e.stripeFeeSource === "stripe" ? `real Stripe fee${e.stripeFeeNote ? ": " + esc(e.stripeFeeNote) : ""}` : "Stripe estimate 1.5% + €0.25"})`, e.stripeFeeCents)}
+    ${row(`Payment processing (${e.stripeFeeSource === "stripe" ? `real Stripe fee${e.stripeFeeNote ? ": " + esc(e.stripeFeeNote) : ""}` : "Stripe estimate 1.5% + €0.25"})`, e.stripeFeeCents)}
     ${row("On-ramp EUR to EURC", e.onrampFeeCents)}
     ${row(`Exchange spread vs NBG${e.exchangeRate ? ` (got ${e.exchangeRate.toFixed(4)})` : ""}`, e.fxCostCents)}
     ${row("Bank payout fee", e.payoutFeeCents)}

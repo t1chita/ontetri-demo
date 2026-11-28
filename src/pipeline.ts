@@ -25,7 +25,7 @@ export async function runAfterPayment(orderId: string, opts: { stepDelayMs?: num
   const q = order.quote;
 
   // 1. Money arrives from the card: we owe the recipient the amount, and earn the fee.
-  store.ledger.post(order.id, "Card payment received", "card_clearing", "customer_liability", q.amountCents);
+  store.ledger.post(order.id, "Payment received", "card_clearing", "customer_liability", q.amountCents);
   store.ledger.post(order.id, "OnTetri fee", "card_clearing", "fee_revenue", q.feeCents);
   save(order);
   await bus.send({ to: order.senderPhone, text: ka.paidSender });
@@ -92,7 +92,7 @@ export async function runAfterPayment(orderId: string, opts: { stepDelayMs?: num
   );
   // Costs come out of OnTetri's own money; the recipient's amount never changes.
   const costs: [string, number][] = [
-    [`Card processing (Stripe${ec.stripeFeeSource === "estimate" ? ", estimated" : ""})`, ec.stripeFeeCents],
+    [`Payment processing (${ec.stripeFeeNote?.startsWith("Tink") ? "Tink" : "Stripe"}${ec.stripeFeeSource === "estimate" ? ", estimated" : ""})`, ec.stripeFeeCents],
     ["On-ramp fee (EUR to EURC)", ec.onrampFeeCents],
     ["Exchange spread vs NBG rate", ec.fxCostCents],
     ["Bank payout fee", ec.payoutFeeCents],
