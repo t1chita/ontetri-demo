@@ -1,0 +1,2 @@
+alter table public.waitlist drop constraint waitlist_current_service_check;
+alter table public.waitlist add constraint waitlist_current_service_check check (current_service = any (array['Ria','Western Union','MoneyGram','Intelexpress','bank','app','other']));
