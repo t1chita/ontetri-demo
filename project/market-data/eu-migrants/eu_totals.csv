@@ -1,0 +1,10 @@
+measure,people,source,reference_date
+"Population, EU27",451284558,Eurostat migr_pop1ctz,1 Jan 2025
+Non-EU citizens living in the EU,31163578,Eurostat migr_pop1ctz,1 Jan 2025
+"Non-EU citizens, previous year",29343120,Eurostat migr_pop1ctz,1 Jan 2024
+Citizens of another EU country,14060765,Eurostat migr_pop1ctz,1 Jan 2025
+Stateless,54723,Eurostat migr_pop1ctz,1 Jan 2025
+Born outside the EU (any citizenship),47744783,Eurostat migr_pop3ctb,1 Jan 2025
+Born in another EU country,18048209,Eurostat migr_pop3ctb,1 Jan 2025
+"People under temporary protection (fled Ukraine), EU total",4380000,Eurostat news release 10 Mar 2026 (migr_asytpsm),31 Jan 2026
+"  same, 13 countries that have reported Oct 2026 so far (incl. DE, PL, IT, FR, NL)",2856795,Eurostat migr_asytpsm,31 Oct 2026

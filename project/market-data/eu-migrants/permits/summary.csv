@@ -1,0 +1,37 @@
+geo,country,valid_permits_31dec2025,permits_12m_plus_31dec2025,long_term_residents_31dec2025,first_permits_2025,citizenships_acquired_2024,citizenships_acquired_2020_2024,citizenship_years_reported_of_5,registered_ge_citizens_1jan2025,note,focus
+IT,Italy,37770,32474,9628,6964,568,1202,5,36490,,True
+EL,Greece,25219,25219,3249,1049,250,981,5,,,True
+DE,Germany,20355,18445,6021,2981,940,2480,5,36316,,True
+ES,Spain,15800,15665,10206,2061,576,2020,5,,,True
+FR,France,18150,13598,5862,2003,358,1585,5,,,True
+CY,Cyprus,919,825,27,202,8,68,5,,,True
+AT,Austria,2612,2555,1036,286,55,303,5,3595,,True
+PL,Poland,23232,17936,598,10249,20,98,5,,,True
+EU27_2020,European Union - 27 countries (from 2020),162581,143488,40052,29983,3291,10635,,,"Citizenship columns = own sum of member states (Eurostat EU27 aggregate missing for 2023-2024); registered citizens: no EU27 total published for GE (EL, ES, FR, PL, CY, DK, HR, MT do not publish GE citizens)",True
+SK,Slovakia,3854,3500,224,479,4,9,5,103,,False
+BE,Belgium,2209,1852,1152,351,119,515,5,3462,,False
+CZ,Czechia,2056,1977,620,543,8,51,5,1618,,False
+IE,Ireland,1961,1838,2,463,130,315,5,4541,,False
+LT,Lithuania,1622,1591,116,662,,1,3,1200,,False
+NL,Netherlands,1291,1260,164,260,88,370,5,1229,,False
+SE,Sweden,937,895,477,179,118,364,5,1373,,False
+CH,Switzerland,771,758,208,117,21,72,5,,,False
+EE,Estonia,715,715,114,67,4,15,5,769,,False
+HU,Hungary,682,616,81,358,1,2,5,570,,False
+PT,Portugal,657,387,69,185,17,129,5,721,,False
+LV,Latvia,563,408,110,107,3,6,5,110,,False
+MT,Malta,531,452,11,105,3,20,5,,,False
+BG,Bulgaria,334,306,108,75,0,7,5,188,,False
+RO,Romania,309,290,13,178,3,16,5,137,,False
+FI,Finland,285,275,87,65,5,33,5,311,,False
+DK,Denmark,219,218,46,32,3,24,5,,,False
+RS,Serbia,178,169,14,88,,,0,,,False
+HR,Croatia,138,37,4,41,1,2,5,,,False
+LU,Luxembourg,125,123,16,25,8,18,5,129,,False
+IS,Iceland,106,94,77,18,3,10,5,108,,False
+NO,Norway,94,86,21,45,5,50,5,195,,False
+SI,Slovenia,36,31,11,13,1,1,5,26,,False
+LI,Liechtenstein,3,1,1,2,0,0,5,,,False
+AL,Albania,,,,,,0,1,,,False
+TR,Türkiye,,,,,,,0,10725,,False
+UK,United Kingdom,,,,,,,0,,,False

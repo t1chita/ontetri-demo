@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=Noto+Sans+Georgian:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <title>Ontetri · How it works</title>
+  <meta name="description" content="Send euros from Italy from one WhatsApp chat. Family in Georgia gets lari in their bank account. A licensed partner moves the money." />
+</head>
+<body>
+  <header class="wrap nav">
+    <a class="logo" href="/"><span class="logo-mark">ო</span>Ontetri</a>
+    <nav class="nav-links" aria-label="Pages">
+      <a href="/how-it-works/" aria-current="page">How it works</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 1 + 2: hero + amount widget -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">Italy → Georgia · coming soon</p>
+          <h1 lang="ka" style="max-width:16ch">ფული სახლში, ერთი WhatsApp მესიჯით</h1>
+          <p class="hero-sub" style="font-family:var(--display);font-weight:600;color:var(--ink);font-size:1.4rem;margin-top:12px">Money home in one WhatsApp chat.</p>
+          <p class="hero-sub">Send euros from Italy. Family gets lari in their TBC or Bank of Georgia account the same day.</p>
+          <form class="waitlist" id="waitlist" novalidate>
+            <label for="wl-phone" class="sr-only" style="position:absolute;left:-9999px">Your WhatsApp number</label>
+            <input id="wl-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Your WhatsApp number, e.g. +39 3XX…" />
+            <button class="btn btn-dark" type="submit">Join the waitlist</button>
+          </form>
+          <p class="waitlist-msg" id="wl-msg" aria-live="polite"><span class="badge badge-placeholder">Placeholder: the waitlist isn't connected to anything yet</span></p>
+        </div>
+        <div>
+          <div class="amount" aria-labelledby="amount-title">
+            <h3 id="amount-title" style="margin-bottom:14px">How much does the family get?</h3>
+            <label for="eur">You send</label>
+            <div class="amount-field">
+              <input id="eur" type="number" inputmode="decimal" min="1" max="10000" step="1" value="200" />
+              <span class="amount-cur">EUR</span>
+            </div>
+            <div class="amount-out">
+              <span>Family gets about</span>
+              <strong id="gel" aria-live="polite">₾620</strong>
+            </div>
+            <p class="amount-rate">Rate €1 = ₾<span id="rate">3.10</span> <span class="badge badge-example">example</span></p>
+            <p class="fine" style="margin-top:8px">Example rate for illustration, not a quote. The real rate and fee come from our licensed partner and are shown in the chat before you pay.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3: roadmap -->
+    <section class="section section-alt" id="journey">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">10 stops</p>
+          <h2>Your money's journey</h2>
+          <p>Eight steps you see in the chat, two that happen behind the scenes. Tap any stop for the details.</p>
+        </div>
+        <div id="roadmap-root"></div>
+      </div>
+    </section>
+
+    <!-- 4: who moves your money -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Who moves your money</p>
+          <h2>Ontetri is the chat. A licensed money transfer company moves the money.</h2>
+        </div>
+        <div class="callout">
+          Licensed EU partner <strong>(in discussion)</strong>
+          <small>We'll name our partner here once the contract is signed. The partner collects your euros, checks your identity, converts to lari and pays your family's bank. Ontetri never holds your money.</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5: safety -->
+    <section class="section section-alt">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">Safety</p><h2>Built so your money stays safe</h2></div>
+        <div class="grid grid-4">
+          <article class="card"><div class="card-icon" id="ic-shield"></div><h3>We never hold your money</h3><p>Your euros go straight to the licensed partner, kept separate from its own money.</p></article>
+          <article class="card"><div class="card-icon" id="ic-card"></div><h3>Card details only on a secure page</h3><p>We never ask for your card number in the chat. You pay on the partner's secure page.</p></article>
+          <article class="card"><div class="card-icon" id="ic-id"></div><h3>ID check once, by the licensed partner</h3><p>A two-minute check the first time you send, as EU rules require.</p></article>
+          <article class="card"><div class="card-icon" id="ic-chat"></div><h3>Talk to a human anytime</h3><p>Write <span lang="ka">„ადამიანი"</span> in the chat and a real person picks it up.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6: fees -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Fees</p>
+          <h2>One clear price before you pay.</h2>
+          <p>Before you confirm, the chat shows what you send, the fee, the exchange rate and exactly how many lari your family gets. No surprises after. We'll publish our prices here once our partner's rates are final.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7: what's next -->
+    <section class="section section-alt">
+      <div class="wrap phases">
+        <div class="section-head"><p class="eyebrow">What's next</p><h2>Where Ontetri is going</h2></div>
+        <div class="grid grid-3">
+          <article class="card">
+            <p class="phase-tag">Phase 1 · launch</p>
+            <h3 style="margin:8px 0">Italy → Georgia, by card</h3>
+            <p>Debit cards and Postepay. Lari straight to TBC, Bank of Georgia and other Georgian banks.</p>
+          </article>
+          <article class="card">
+            <p class="phase-tag">Phase 2</p>
+            <h3 style="margin:8px 0">Cash at shops, Greece and Cyprus</h3>
+            <p>Pay with cash at a nearby shop using a code. Then the next countries with large Georgian communities.</p>
+          </article>
+          <article class="card future">
+            <p class="phase-tag">Phase 3 · future</p>
+            <h3 style="margin:8px 0">Faster settlement with USDC behind the scenes</h3>
+            <p>Family still gets lari, and nobody sees crypto. It would work like this:</p>
+            <ol>
+              <li>You pay in euros, same as today.</li>
+              <li>A MiCA-licensed EU provider converts euros to USDC or EURC.</li>
+              <li>A Georgian provider registered with the National Bank of Georgia sells it for lari.</li>
+              <li>Lari land in your family's bank account, same as today.</li>
+            </ol>
+            <p style="margin-top:12px;font-size:0.85rem">Exploratory. Still needs licensed parties on both ends and the EU travel rule. <span class="badge badge-unverified">unverified</span></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8: FAQ -->
+    <section class="section" id="faq">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">FAQ</p><h2>Questions</h2></div>
+        <div class="faq">
+          <details><summary>Is it safe?</summary><p>Ontetri never holds your money. A licensed money transfer company collects it, checks it and pays it out. You enter card details only on its secure page, never in the chat.</p></details>
+          <details><summary>Who is the licensed provider?</summary><p>A licensed EU money transfer company. We're in discussion and will name the partner here once the contract is signed.</p></details>
+          <details><summary>What does my family need?</summary><p>Just a bank account in Georgia (TBC, Bank of Georgia or another bank) and WhatsApp, so we can tell them when the money arrives.</p></details>
+          <details><summary>How long does it take?</summary><p>We aim for the same day. The exact arrival time is shown in the chat before you pay.</p></details>
+          <details><summary>What if the name is wrong?</summary><p>Write the name exactly as on your family member's ID. If it doesn't match the bank account, the bank may reject the transfer and the money comes back to you. Message us and a person will help.</p></details>
+          <details><summary>Do I need an Italian card?</summary><p>A debit card or Postepay works. You can top up Postepay with cash first.</p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div>
+        <strong>Ontetri</strong>
+        <p>Legal name: <span class="ph">[to be added]</span></p>
+        <p>Money transfer services are provided by <span class="ph">[licensed partner, named after signing]</span>. Ontetri is the chat interface and does not hold customer funds.</p>
+      </div>
+      <div>
+        <strong>Legal</strong>
+        <p><span class="ph">[Privacy policy, to be added]</span></p>
+        <p><span class="ph">[Terms, to be added]</span></p>
+      </div>
+      <div>
+        <strong>Complaints</strong>
+        <p><span class="ph">[Complaints contact, to be added]</span></p>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/how-it-works.ts"></script>
+</body>
+</html>

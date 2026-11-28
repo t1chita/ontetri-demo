@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ontetri · Hackathon demo</title>
+  <meta name="description" content="Ontetri hackathon demo: send money from Italy to Georgia from a WhatsApp chat. Test mode, no real money moves." />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=Noto+Sans+Georgian:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="demo-banner" role="note">Hackathon demo · test mode · no real money moves</div>
+
+  <header class="wrap nav">
+    <a class="logo" href="/"><span class="logo-mark">ო</span>Ontetri</a>
+    <nav class="nav-links" aria-label="Pages">
+      <a href="/hackathon/" aria-current="page">Demo</a>
+      <a href="/how-it-works/">How it works</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 2 + 3: hero with phone replay -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">Italy → Georgia</p>
+          <h1>Send money home from a WhatsApp chat.</h1>
+          <p class="hero-sub">Georgians in Italy send euros, family in Georgia gets lari in their bank account. No office, no code.</p>
+          <div class="hero-actions">
+            <a class="btn btn-wa" id="try-demo" href="#" target="_blank" rel="noopener">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8.4 19L4 20z"/></svg>
+              Try the demo on WhatsApp
+            </a>
+            <div class="qr">
+              <div class="qr-box" id="qr" role="img" aria-label="QR code that opens the demo chat on WhatsApp"></div>
+              <span>Or scan with<br />your phone</span>
+            </div>
+          </div>
+          <p class="fine">Use test card <code>4242 4242 4242 4242</code>, any future date, any CVC.</p>
+          <p class="fine" id="number-note" hidden><span class="badge badge-placeholder">Placeholder: demo WhatsApp number not set yet</span></p>
+        </div>
+        <div class="phone-col">
+          <div class="phone" aria-label="Sample chat replay">
+            <div class="phone-screen">
+              <div class="phone-top">
+                <span class="phone-avatar" aria-hidden="true">ო</span>
+                <div><div class="phone-name">Ontetri</div><div class="phone-status">Demo bot · test mode</div></div>
+              </div>
+              <div class="phone-chat" id="phone-chat" aria-live="off"></div>
+            </div>
+          </div>
+          <p class="phone-caption" id="phone-caption">Sample chat, Georgian with English underneath</p>
+          <div class="phone-controls">
+            <button type="button" class="chip-btn" id="phone-toggle">Play</button>
+            <a class="chip-btn" href="#roadmap" style="text-decoration:none">See it on the road ↓</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4: roadmap -->
+    <section class="section section-alt" id="roadmap">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">10 stops</p>
+          <h2>What happens behind one transfer</h2>
+          <p>From a sender in Italy to lari in a Georgian bank account. Tap a stop to see what happens, who does it in this demo, the alternatives and the risks.</p>
+        </div>
+        <div id="roadmap-root"></div>
+      </div>
+    </section>
+
+    <!-- 5: real vs simulated -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Honest demo</p>
+          <h2>What's real and what's simulated</h2>
+          <p>The chat and the checkout screens are real. The money movement is simulated, because a licensed partner has to do that part.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="stack-table">
+            <thead><tr><th scope="col">Step</th><th scope="col">In this demo</th><th scope="col">At launch</th></tr></thead>
+            <tbody>
+              <tr><td>1 · Website</td><td data-label="In this demo">ontetri.ai/hackathon</td><td data-label="At launch">ontetri.ai</td></tr>
+              <tr><td>2–5 · Chat</td><td data-label="In this demo">WhatsApp Cloud API, test number</td><td data-label="At launch">WhatsApp Cloud API, verified business number</td></tr>
+              <tr><td>5 · Quote</td><td data-label="In this demo">Fixed demo rate from a config file <span class="badge badge-placeholder">placeholder 3.10</span></td><td data-label="At launch">Live quote from the partner's API</td></tr>
+              <tr><td>6 · Identity check</td><td data-label="In this demo">Mock screen ("Verified ✅")</td><td data-label="At launch">Partner's hosted identity check, or a vendor the partner approves</td></tr>
+              <tr><td>7 · Payment</td><td data-label="In this demo">Stripe Checkout in test mode, card 4242 4242 4242 4242</td><td data-label="At launch">Partner's hosted payment page, or a licensed payment provider the partner uses</td></tr>
+              <tr><td>8 · Collection and checks</td><td data-label="In this demo">Stripe test webhook, simulated compliance step</td><td data-label="At launch">Partner collects euros into its safeguarded account and runs AML, sanctions and fraud checks</td></tr>
+              <tr><td>9 · FX and payout</td><td data-label="In this demo">Simulated payout provider moves the status forward on timers</td><td data-label="At launch">Partner converts euros to lari and pays out via its Georgian bank network</td></tr>
+              <tr><td>10 · Delivery</td><td data-label="In this demo">Fake "₾620 deposited" message to a teammate's WhatsApp, labelled DEMO</td><td data-label="At launch">Real lari in the recipient's TBC or Bank of Georgia account, real WhatsApp notification</td></tr>
+              <tr><td>Legal provider</td><td data-label="In this demo">None, no real money</td><td data-label="At launch">The licensed partner</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="fine">Why not Stripe for real? Stripe can take a card payment for a merchant, but passing that money on to someone in another country is money remittance, which needs a licence. Stripe is the demo's payment screen, not the remittance.</p>
+      </div>
+    </section>
+
+    <!-- 6: architecture -->
+    <section class="section section-alt">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Architecture</p>
+          <h2>How the demo is wired</h2>
+        </div>
+        <div class="arch-row" role="list" aria-label="Demo architecture, left to right">
+          <div class="arch-node" role="listitem"><strong>WhatsApp</strong><span>Cloud API, test number</span></div>
+          <div class="arch-arrow" aria-hidden="true">⇄</div>
+          <div class="arch-node core" role="listitem"><strong>Ontetri bot</strong><span>Chat, quote, status</span></div>
+          <div class="arch-arrow" aria-hidden="true">⇄</div>
+          <div class="arch-node" role="listitem"><strong>Stripe</strong><span>Checkout, test mode</span></div>
+          <div class="arch-arrow" aria-hidden="true">⇄</div>
+          <div class="arch-node sim" role="listitem"><strong>Payout provider</strong><span>Simulated, on timers</span></div>
+          <div class="arch-arrow" aria-hidden="true">→</div>
+          <div class="arch-node sim" role="listitem"><strong>Deposit message</strong><span>Fake, labelled DEMO</span></div>
+        </div>
+        <p class="arch-note">Ontetri never holds money.</p>
+        <p class="fine">The simulated provider has the interface we expect from a real partner (create quote, create transfer, status webhook), so swapping in a real partner changes one module.</p>
+      </div>
+    </section>
+
+    <!-- 7: why this matters -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Why this matters</p>
+          <h2>Proven model, real diaspora, real gap</h2>
+        </div>
+        <div class="grid grid-3">
+          <article class="card">
+            <div class="big-num">$15.5M</div>
+            <h3>WhatsApp remittance works</h3>
+            <p>Félix Pago runs US → Latin America transfers from a WhatsApp chat with a secure card link, and raised a $15.5M Series A in 2024.</p>
+            <p class="src"><a href="https://techcrunch.com/2024/05/28/felix-pago-raises-15-5-million-to-help-latino-workers-send-money-home-via-whatsapp/" target="_blank" rel="noopener">TechCrunch, May 2024</a></p>
+          </article>
+          <article class="card">
+            <div class="big-num">~36,500</div>
+            <h3>Georgians live in Italy</h3>
+            <p>Registered Georgian citizens resident in Italy on 1 January 2025, about 85% of them women. The real diaspora is likely larger.</p>
+            <p class="src"><a href="https://www.tuttitalia.it/statistiche/cittadini-stranieri/georgia/" target="_blank" rel="noopener">Tuttitalia, from ISTAT data</a> <span class="badge badge-unverified">check against ISTAT</span></p>
+          </article>
+          <article class="card">
+            <div class="big-num">0</div>
+            <h3>WhatsApp Pay in Italy</h3>
+            <p>Native WhatsApp payments aren't available in Italy, so the chat links to a secure payment page. Card details never go in the chat.</p>
+            <p class="src">From our feasibility research <span class="badge badge-unverified">source link to add</span></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8: next steps -->
+    <section class="section section-alt">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">From demo to launch</p>
+          <h2>Next steps</h2>
+        </div>
+        <ol class="steps">
+          <li><h3>Partner talks</h3><p>Find a licensed remittance partner that will run the regulated part behind a WhatsApp front end. Intelexpress first.</p></li>
+          <li><h3>Lawyer review</h3><p>Confirm whether Ontetri is a technical service provider or an agent under Italian law, and check the WhatsApp policy questions with Meta.</p></li>
+          <li><h3>Pilot</h3><p>10–15 real senders in Italy, measuring first completed transfer and repeat use.</p></li>
+        </ol>
+        <p style="margin-top:28px"><a class="btn btn-ghost" href="/how-it-works/">See how it will work at launch →</a></p>
+      </div>
+    </section>
+
+    <!-- 9: team -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head"><p class="eyebrow">Team</p><h2>Who's building it</h2></div>
+        <div class="team card" style="max-width:640px">
+          <span class="avatar" aria-hidden="true">TC</span>
+          <div>
+            <h3>Temuri Chitashvili</h3>
+            <p>iOS developer on the business banking app at TBC Uzbekistan. Builds fintech in SwiftUI. Native Georgian speaker.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p class="demo-note">Demo only. Not a live payment service.</p>
+      <p style="margin-top:8px">No real money moves on this page. Rates, fees and the free first transfer shown here are placeholders for illustration.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/hackathon.ts"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Money chain: partners at each step</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#E5F4FA;font:15px/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#101B40;width:2440px}
+  header{padding:28px 40px 6px}
+  h1{margin:0;font-size:30px}
+  .sub{margin-top:6px;color:#33415f;font-size:16px;max-width:1700px}
+  .legend{display:flex;gap:20px;margin-top:12px;font-size:14px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:14px;height:14px;border-radius:3px;display:inline-block}
+  .row{display:flex;padding:20px 40px 10px;align-items:flex-start;gap:24px}
+  .col{width:313px;flex:none;display:flex;flex-direction:column}
+  .step{background:#101B40;color:#fff;border-radius:12px;padding:14px 16px;min-height:132px}
+  .step .n{font-size:12px}
+  .step .t{font-size:18px;font-weight:700;margin-top:2px}
+  .step .d{font-size:13px;opacity:.92;margin-top:6px}
+  .link{height:18px;width:3px;background:#135C91;margin-left:24px}
+  .box{background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:10px}
+  .k{font-size:12px;font-weight:700;color:#36425e;letter-spacing:.02em}
+  .who{font-size:15px;font-weight:700;margin-top:2px}
+  .v{font-size:13px;margin-top:2px}
+  .rep{border:2px solid}
+  .rep.y{border-color:#2e9e5b;background:#f1faf4}
+  .rep.p{border-color:#d29a00;background:#fdf8ea}
+  .rep.n{border-color:#8f9bb3;background:#f4f6fa}
+  .tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin-top:2px}
+  .y .tag{background:#2e9e5b;color:#fff}.p .tag{background:#d29a00;color:#101B40}.n .tag{background:#8f9bb3;color:#101B40}
+  .bottom{margin:14px 40px 34px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+  .card{background:#fff;border-radius:12px;padding:16px 20px;font-size:14px}
+  .card b{font-size:16px;display:block;margin-bottom:6px}
+  .note{margin:0 40px 30px;font-size:13px;color:#46536f}
+</style></head><body>
+<header>
+  <h1>€300 from Italy to a family in Georgia: who helps at each step, and can we replace them later?</h1>
+  <div class="sub">Under every step: the partner, what they do, what happens without them, and whether a licence or registration would let OnTetri do it itself. Today a licensed partner is the legal remitter; OnTetri is the WhatsApp front end and never holds money.</div>
+  <div class="legend">
+    <span><i class="dot" style="background:#2e9e5b"></i>Replaceable with our own licence</span>
+    <span><i class="dot" style="background:#d29a00"></i>Partly: licence moves the responsibility to us, we still buy a tool or bank access</span>
+    <span><i class="dot" style="background:#8f9bb3"></i>Not a licence question: platform or network we always use</span>
+  </div>
+</header>
+
+<div class="row">
+<!-- 1 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 1</div><div class="t">Chat and price</div><div class="d">Sender writes "300 ევრო გოჩას". Bot understands Georgian and shows 852.18 ₾ at the NBG rate.</div></div>
+  <div class="link"></div>
+  <div class="box"><div class="k">PARTNER</div><div class="who">Meta WhatsApp Cloud API</div><div class="v">+ Groq (AI), NBG rate API</div></div>
+  <div class="box"><div class="k">HOW THEY HELP</div><div class="v">Deliver the messages and templates; AI reads free text and voice; NBG gives the official rate.</div></div>
+  <div class="box"><div class="k">WITHOUT THEM</div><div class="v">No WhatsApp channel: we'd need our own app, Telegram or a web form, which is the friction we want to remove.</div></div>
+  <div class="box rep n"><div class="k">REPLACE WITH A LICENCE?</div><span class="tag">No, platform</span><div class="v">Not a licence matter. Needs Meta business verification and a real number. AI provider can be swapped any time.</div></div>
+</div>
+<!-- 2 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 2</div><div class="t">ID check (KYC / AML)</div><div class="d">First transfer only: passport + selfie via a link inside WhatsApp, sanctions screening.</div></div>
+  <div class="link"></div>
+  <div class="box"><div class="k">PARTNER</div><div class="who">Sumsub</div><div class="v">or the licensed partner's own KYC</div></div>
+  <div class="box"><div class="k">HOW THEY HELP</div><div class="v">Document + liveness check, AML screening. $1.85 per new sender, $299/month minimum (Compliance plan).</div></div>
+  <div class="box"><div class="k">WITHOUT THEM</div><div class="v">We can't legally accept money: anti-money-laundering rules require identifying the sender.</div></div>
+  <div class="box rep p"><div class="k">REPLACE WITH A LICENCE?</div><span class="tag">Partly</span><div class="v">With our own licence WE become responsible for KYC/AML, but licensed firms still buy a tool like Sumsub.</div></div>
+</div>
+<!-- 3 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 3</div><div class="t">Collect €303</div><div class="d">Sender pays on a secure page: bank transfer (1%) or card (2%). Demo uses Stripe in test mode.</div></div>
+  <div class="link"></div>
+  <div class="box"><div class="k">PARTNER</div><div class="who">Licensed EU payment partner</div><div class="v">Intelexpress / MoneyGram type; rails: SEPA Instant to partner IBAN, Tink pay-by-bank, Adyen cards</div></div>
+  <div class="box"><div class="k">HOW THEY HELP</div><div class="v">Receives and safeguards the euros and is legally the money remitter; we are their front end.</div></div>
+  <div class="box"><div class="k">WITHOUT THEM</div><div class="v">OnTetri may not receive or hold customer money. No legal transfer.</div></div>
+  <div class="box rep y"><div class="k">REPLACE WITH A LICENCE?</div><span class="tag">Yes</span><div class="v">EU payment institution licence for money remittance: €20k capital (PSD2), €40k under PSD3. Interim: registered agent of a licensed firm (OAM in Italy). We'd still use a bank, Tink and Adyen.</div></div>
+</div>
+<!-- 4 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 4</div><div class="t">Euros → EURC</div><div class="d">€300 becomes 300 EURC (regulated euro stablecoin), 1:1.</div></div>
+  <div class="link"></div>
+  <div class="box"><div class="k">PARTNER</div><div class="who">Circle (Circle Mint)</div><div class="v">EURC issuer</div></div>
+  <div class="box"><div class="k">HOW THEY HELP</div><div class="v">Mints and redeems EURC against euros for business accounts. Demo: Circle sandbox.</div></div>
+  <div class="box"><div class="k">WITHOUT THEM</div><div class="v">Use the partner's normal FX and bank transfer instead (SWIFT): slower and usually costlier.</div></div>
+  <div class="box rep p"><div class="k">REPLACE WITH A LICENCE?</div><span class="tag">Partly</span><div class="v">Circle stays the issuer. Holding or transferring crypto for customers in the EU needs MiCA (CASP) authorisation, and EBA says stablecoin transfers may also need a PSD2 licence. Until then a licensed partner does it.</div></div>
+</div>
+<!-- 5 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 5</div><div class="t">Cross the border</div><div class="d">EURC moves from the EU side to the Georgian exchange's wallet in seconds.</div></div>
+  <div class="link"></div>
+  <div class="box"><div class="k">PARTNER</div><div class="who">Solana network</div><div class="v">public blockchain</div></div>
+  <div class="box"><div class="k">HOW THEY HELP</div><div class="v">Settles in seconds for ≈ €0.0003, 24/7, visible on the operator screen.</div></div>
+  <div class="box"><div class="k">WITHOUT THEM</div><div class="v">SWIFT / correspondent banks (1–3 days, fees) or the partner's own network.</div></div>
+  <div class="box rep n"><div class="k">REPLACE WITH A LICENCE?</div><span class="tag">No, network</span><div class="v">A network, not a company. The licence question is who holds the coins (step 4 and 6).</div></div>
+</div>
+<!-- 6 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 6</div><div class="t">EURC → lari</div><div class="d">A Georgian exchange buys the EURC and pays GEL. Its spread is our biggest unknown cost.</div></div>
+  <div class="link"></div>
+  <div class="box"><div class="k">PARTNER</div><div class="who">Georgian exchange (VASP)</div><div class="v">registered with the National Bank of Georgia</div></div>
+  <div class="box"><div class="k">HOW THEY HELP</div><div class="v">Converts EURC to GEL near the NBG rate and holds GEL liquidity. Quotes requested.</div></div>
+  <div class="box"><div class="k">WITHOUT THEM</div><div class="v">No lari for the family; we'd fall back to the partner's euro→lari conversion.</div></div>
+  <div class="box rep p"><div class="k">REPLACE WITH A LICENCE?</div><span class="tag">Partly</span><div class="v">Our own NBG VASP registration (fit &amp; proper, AML policy, capital rules updated 2025). We'd still need GEL liquidity and bank accounts.</div></div>
+</div>
+<!-- 7 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 7</div><div class="t">852.18 ₾ to the card</div><div class="d">Lari land on the family's TBC / Bank of Georgia card or IBAN. Family taps "მივიღე", sender is told (WhatsApp again).</div></div>
+  <div class="link"></div>
+  <div class="box"><div class="k">PARTNER</div><div class="who">TBC / Bank of Georgia</div><div class="v">via the exchange, or a payout network (Thunes, TerraPay)</div></div>
+  <div class="box"><div class="k">HOW THEY HELP</div><div class="v">Credit the recipient's card or account in GEL.</div></div>
+  <div class="box"><div class="k">WITHOUT THEM</div><div class="v">The family can't receive money on a card; only cash pickup through a remittance office.</div></div>
+  <div class="box rep p"><div class="k">REPLACE WITH A LICENCE?</div><span class="tag">Partly</span><div class="v">NBG payment service provider registration (fee GEL 10,000 per NBG) lets us pay out ourselves. We still need accounts at Georgian banks.</div></div>
+</div>
+</div>
+
+<div class="bottom">
+  <div class="card"><b>Today (pilot)</b>One licensed partner is the legal remitter and covers steps 2–3, often 6–7 too. OnTetri: WhatsApp, AI, pricing, status messages. Our open question: technical provider or agent (OAM)?</div>
+  <div class="card"><b>After our own licences</b>EU payment institution (+ MiCA CASP if we keep stablecoins) and NBG registrations: OnTetri runs steps 2–7 itself and keeps the partner's margin. Vendors stay: Sumsub, Tink/Adyen, Circle, Solana, Georgian banks.</div>
+  <div class="card"><b>Never replaceable by a licence</b>Meta (WhatsApp), the Solana network, Circle as EURC issuer, and the Georgian banks that hold the family's cards.</div>
+</div>
+<div class="note">Not legal advice; confirm with a fintech lawyer in Italy and in Georgia. Sources: docs/04-regulation.md (PSD2/PSD3 capital, OAM, NBG PSP fee), NBG VASP page nbg.gov.ge/en/page/virtual-asset-service-providers-vasps, Ashurst on MiCA/PSD2 stablecoin transfers, Sumsub pricing (28 Nov 2026).</div>
+</body></html>

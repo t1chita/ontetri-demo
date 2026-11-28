@@ -1,0 +1,139 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>€300 → family: who cuts what</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#E5F4FA;font:15px/1.35 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#101B40;width:3000px}
+  header{padding:28px 40px 8px}
+  h1{margin:0;font-size:30px}
+  .sub{margin-top:6px;color:#3b4a6b;font-size:16px}
+  .legend{display:flex;gap:18px;margin-top:12px;font-size:14px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:14px;height:14px;border-radius:3px;display:inline-block}
+  .row{display:flex;gap:0;padding:20px 40px 10px;align-items:flex-start}
+  .col{width:322px;flex:none;display:flex;flex-direction:column;align-items:center}
+  .step{width:270px;min-height:118px;background:#101B40;color:#fff;border-radius:12px;padding:14px 16px}
+  .step .n{font-size:12px;opacity:.85;letter-spacing:.04em}
+  .step .t{font-size:17px;font-weight:700;margin-top:2px}
+  .step .d{font-size:13px;opacity:.92;margin-top:6px}
+  .arrow{position:relative}
+  .col:not(:last-child) .step::after{content:"";position:absolute}
+  .link{height:22px;width:3px;background:#135C91}
+  .cut{width:270px;border-radius:10px;padding:12px 14px;background:#fff;border-left:8px solid}
+  .cut .who{font-weight:700;font-size:14px}
+  .cut .amt{font-size:22px;font-weight:800;margin:4px 0 6px}
+  .cut .k{font-size:11px;text-transform:none;color:#46536f;margin-top:6px;font-weight:700}
+  .cut .v{font-size:13px}
+  .cut + .cut{margin-top:10px}
+  .m{border-color:#2e9e5b}.e{border-color:#e0a400}.u{border-color:#d64545}.z{border-color:#9aa7bf}
+  .h{display:flex;align-items:center;gap:0}
+  .flow{display:flex;align-items:center}
+  .between{width:52px;height:3px;background:#135C91;margin-top:-10px;position:relative}
+  .between::after{content:"";position:absolute;right:-2px;top:-6px;border-left:10px solid #135C91;border-top:7.5px solid transparent;border-bottom:7.5px solid transparent}
+  .stepwrap{display:flex;align-items:center}
+  .total{margin:18px 40px 36px;background:#fff;border-radius:12px;padding:18px 22px;display:flex;gap:40px;font-size:16px}
+  .total b{font-size:22px}
+  .neg{color:#d64545}.pos{color:#2e9e5b}
+</style></head><body>
+<header>
+  <h1>€300 from Italy → 852.18 ₾ in Georgia: who takes money at each step</h1>
+  <div class="sub">Sender pays €303 (€300 + 1% fee) by bank transfer, or €306 by card (2%). NBG rate 2.8406 (28 Nov 2026). Our only income: the fee (€3.00 bank, €6.00 card).</div>
+  <div class="legend">
+    <span><i class="dot" style="background:#2e9e5b"></i>Measured (we saw it ourselves)</span>
+    <span><i class="dot" style="background:#e0a400"></i>Estimate (public price or our assumption)</span>
+    <span><i class="dot" style="background:#d64545"></i>Unknown (needs a quote)</span>
+    <span><i class="dot" style="background:#9aa7bf"></i>Free / no cut</span>
+  </div>
+</header>
+
+<div class="row">
+<!-- 1 -->
+<div class="col">
+  <div class="stepwrap"><div class="step"><div class="n">STEP 1</div><div class="t">"300 ევრო გოჩას"</div><div class="d">Sender writes to the bot on WhatsApp. AI reads the Georgian text.</div></div></div>
+  <div class="link"></div>
+  <div class="cut z"><div class="who">Meta (WhatsApp)</div><div class="amt">€0</div>
+    <div class="k">How we know</div><div class="v">Sender writes first → replies inside 24 h are free (Meta pricing).</div>
+    <div class="k">To confirm</div><div class="v">Meta pricing page, WhatsApp Manager billing.</div></div>
+  <div class="cut e"><div class="who">Groq (AI)</div><div class="amt">≈ €0.0001</div>
+    <div class="k">How we know</div><div class="v">Token price × a few hundred tokens per message.</div>
+    <div class="k">How to learn</div><div class="v">Groq usage dashboard after 100 real chats.</div></div>
+</div>
+<!-- 2 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 2</div><div class="t">Price shown</div><div class="d">€300 → 852.18 ₾. Fee €3.00, total €303 (card: €306). Sender confirms.</div></div>
+  <div class="link"></div>
+  <div class="cut z"><div class="who">National Bank of Georgia rate</div><div class="amt">€0</div>
+    <div class="k">How we know</div><div class="v">Free public NBG API, no markup added by us.</div></div>
+</div>
+<!-- 3 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 3</div><div class="t">ID check (first time only)</div><div class="d">Passport/ID + selfie, required by AML rules.</div></div>
+  <div class="link"></div>
+  <div class="cut e"><div class="who">Sumsub (Compliance plan)</div><div class="amt">$1.85 once</div>
+    <div class="k">How we know</div><div class="v">sumsub.com/pricing + their email: $1.85 per new sender, $299/month minimum, 50 free trial checks. Simulated in the demo.</div>
+    <div class="k">To confirm</div><div class="v">Ask partners whether they do KYC themselves; then we may not need it.</div></div>
+</div>
+<!-- 4 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 4</div><div class="t">Sender pays €303</div><div class="d">Bank transfer on the secure page (default). Card optional: €306 (2%).</div></div>
+  <div class="link"></div>
+  <div class="cut m"><div class="who">Stripe bank transfer (demo)</div><div class="amt">−€1.52</div>
+    <div class="k">How we know</div><div class="v">Real test payment on our Italy Stripe account (balance transaction, 28 Nov).</div></div>
+  <div class="cut e"><div class="who">Pay-by-bank (Tink) / SEPA Instant to partner IBAN</div><div class="amt">≈ €0–0.30</div>
+    <div class="k">How to learn</div><div class="v">Ask Tink / TrueLayer and the partner for a per-payment price.</div></div>
+  <div class="cut m"><div class="who">If card (sender pays €306), today: Stripe (demo)</div><div class="amt">−€4.84</div>
+    <div class="k">How we know</div><div class="v">Test payment: 1.5% + €0.25 (Stripe Italy price list).</div></div>
+  <div class="cut e"><div class="who">If card, planned: Adyen (interchange++)</div><div class="amt">≈ −€2.90–3.20</div>
+    <div class="k">How we know</div><div class="v">adyen.com/pricing: fixed fee + interchange++ + 0.60%. Not used yet: needs a company, partner/licence and sales onboarding.</div>
+    <div class="k">How to learn</div><div class="v">Adyen sales quote: markup, minimum invoice, remittance eligibility.</div></div>
+</div>
+<!-- 5 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 5</div><div class="t">EUR → EURC</div><div class="d">€300 minted 1:1 into EURC (euro stablecoin) at Circle.</div></div>
+  <div class="link"></div>
+  <div class="cut u"><div class="who">Circle Mint</div><div class="amt">€0 ?</div>
+    <div class="k">How we know</div><div class="v">€0 in sandbox. Live terms not seen yet.</div>
+    <div class="k">How to learn</div><div class="v">Ask Circle (quote email in docs/11): minting fee, bank wire-in fee, monthly minimum.</div></div>
+</div>
+<!-- 6 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 6</div><div class="t">Send on Solana</div><div class="d">EURC moves to the Georgian exchange's wallet in seconds.</div></div>
+  <div class="link"></div>
+  <div class="cut m"><div class="who">Solana network</div><div class="amt">≈ €0.0003</div>
+    <div class="k">How we know</div><div class="v">5,000 lamports per transaction, seen on our devnet transfers.</div></div>
+</div>
+<!-- 7 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 7</div><div class="t">EURC → lari</div><div class="d">Georgian exchange sells EURC for GEL.</div></div>
+  <div class="link"></div>
+  <div class="cut u"><div class="who">Georgian exchange (spread vs NBG)</div><div class="amt">≈ −€1.50</div>
+    <div class="k">How we know</div><div class="v">We assumed 0.5%. Biggest unknown in the whole flow.</div>
+    <div class="k">How to learn</div><div class="v">Written quote from 2–3 Georgian licensed exchanges (VASP); one small real test trade; compare to NBG rate the same minute.</div></div>
+</div>
+<!-- 8 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 8</div><div class="t">Lari to the card</div><div class="d">852.18 ₾ paid to the family's TBC / Bank of Georgia card.</div></div>
+  <div class="link"></div>
+  <div class="cut u"><div class="who">Payout (exchange or bank)</div><div class="amt">≈ €0–0.20</div>
+    <div class="k">How we know</div><div class="v">€0 in the demo (simulated). Guess: 0–0.5 ₾.</div>
+    <div class="k">How to learn</div><div class="v">Ask the exchange for its payout price; check TBC/BoG tariffs for incoming GEL transfers.</div></div>
+</div>
+<!-- 9 -->
+<div class="col">
+  <div class="step"><div class="n">STEP 9</div><div class="t">"გადმოგერიცხათ 852.18 ₾"</div><div class="d">Family gets a WhatsApp message, taps "მივიღე"; sender is told.</div></div>
+  <div class="link"></div>
+  <div class="cut e"><div class="who">Meta utility template (if outside 24 h)</div><div class="amt">a few cents</div>
+    <div class="k">How to learn</div><div class="v">Meta's rate card for Georgia (utility category).</div></div>
+  <div class="cut u"><div class="who">Licensed partner (production)</div><div class="amt">? </div>
+    <div class="k">How to learn</div><div class="v">Partner quote (Intelexpress / MoneyGram / VASP). Could replace steps 4–8.</div></div>
+</div>
+</div>
+
+<div class="total">
+  <div>Income<br><b class="pos">+€3.00</b></div>
+  <div>Known + estimated costs today (Stripe bank, 0.5% spread, payout)<br><b class="neg">≈ −€3.02 to −€3.22</b></div>
+  <div>Net today<br><b class="neg">≈ −€0.02 to −€0.22</b></div>
+  <div>Net with pay-by-bank €0.20 + 0.25% spread<br><b class="pos">≈ +€1.85 to +€2.05</b></div>
+  <div>Card: income €6.00 → net<br><b class="neg">≈ −€0.34</b> Stripe · <b class="pos">≈ +€1.3–1.6</b> Adyen</div>
+  <div style="max-width:420px;font-size:13px;color:#46536f">Excludes the one-time ID check ($1.85 per new sender, Sumsub). Our arithmetic, 28 Nov 2026; estimates until partner quotes arrive. Sources: docs/14-fee-and-costs.md, docs/10-competitor-quotes.md.</div>
+</div>
+</body></html>

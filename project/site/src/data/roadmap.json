@@ -1,0 +1,293 @@
+[
+  {
+    "id": 1,
+    "slug": "lands-on-site",
+    "lane": "front",
+    "icon": "globe",
+    "color": "#F28C28",
+    "title": { "ka": "საიტზე შესვლა", "en": "Lands on the site" },
+    "short": { "ka": "თანხის შეყვანა, ლარში შეფასება", "en": "Types an amount, sees GEL estimate" },
+    "chat": [],
+    "popup": {
+      "whatHappens": "A Georgian in Italy opens ontetri.ai from an ad, a Facebook group or a friend's link, types an amount and sees roughly how many lari the family gets. One big button: Send on WhatsApp. No sign-up on the site.",
+      "partner": {
+        "demo": "None. The rate is a fixed demo value.",
+        "live": "Estimate comes from the licensed partner's quote API, cached for a few minutes."
+      },
+      "alternatives": [
+        "Start directly from a WhatsApp link in ads",
+        "QR codes on posters in Georgian shops and churches in Italy"
+      ],
+      "risks": [
+        "Meta reviews the whole online presence, so the site must name the licensed provider and avoid rate promises it can't hold",
+        "An estimate that differs from the final quote loses trust"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "slug": "taps-whatsapp",
+    "lane": "front",
+    "icon": "whatsapp",
+    "color": "#25D366",
+    "title": { "ka": "WhatsApp-ზე გადასვლა", "en": "Taps WhatsApp" },
+    "short": { "ka": "მზა მესიჯი, ერთი შეხებით", "en": "Chat opens with a ready message" },
+    "chat": [
+      { "from": "user", "label": "Prefilled", "ka": "გამარჯობა, მინდა ფულის გაგზავნა საქართველოში", "en": "Hi, I want to send money to Georgia" }
+    ],
+    "popup": {
+      "whatHappens": "The button is a deep link (wa.me/<number>?text=<message>). WhatsApp opens with the message ready and the user presses send. That first message opens a 24-hour window in which the bot can reply freely.",
+      "partner": {
+        "demo": "Meta WhatsApp Cloud API with a test number.",
+        "live": "Meta WhatsApp Cloud API with a verified business number, directly or through a Business Solution Provider such as Twilio or 360dialog."
+      },
+      "alternatives": [
+        "Telegram or Viber later",
+        "A web chat fallback if the WhatsApp account is ever restricted"
+      ],
+      "risks": [
+        "Business verification and display-name approval take time",
+        "On desktop without WhatsApp installed the link opens WhatsApp Web, so a QR code is shown too"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "slug": "bot-asks-amount",
+    "lane": "front",
+    "icon": "chat",
+    "color": "#E0457B",
+    "title": { "ka": "ბოტი თანხას კითხულობს", "en": "Bot asks the amount" },
+    "short": { "ka": "ერთი კითხვა ერთ მესიჯში", "en": "One question per message" },
+    "chat": [
+      { "from": "bot", "ka": "გამარჯობა! 👋 მე ვარ Ontetri. რამდენი ევროს გაგზავნა გსურთ?", "en": "Hi! 👋 I'm Ontetri. How many euros would you like to send?" },
+      { "from": "user", "ka": "200", "en": "200" }
+    ],
+    "popup": {
+      "whatHappens": "The bot replies in Georgian, one question per message. It accepts \"200\", \"200 ევრო\", \"€200\" or (later) a Georgian voice note, and checks the per-transfer limits set by the partner. Every message also accepts \"ადამიანი\" / \"human\" to reach a person.",
+      "partner": {
+        "demo": "Our own bot backend.",
+        "live": "Same bot; minimum and maximum per transfer come from the partner."
+      },
+      "alternatives": [
+        "Buttons with common amounts (€100, €200, €300)",
+        "Ask in lari (\"Nino should get 600 ₾\") and calculate euros backwards"
+      ],
+      "risks": [
+        "Misread amounts, so the amount is always repeated back in the quote before payment"
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "slug": "recipient-details",
+    "lane": "front",
+    "icon": "user",
+    "color": "#8A4FFF",
+    "title": { "ka": "მიმღების მონაცემები", "en": "Recipient details" },
+    "short": { "ka": "სახელი, ბანკი, WhatsApp", "en": "Name as on ID, bank, WhatsApp" },
+    "chat": [
+      { "from": "bot", "ka": "ვის უგზავნით? დაწერეთ მიმღების სახელი და გვარი ზუსტად ისე, როგორც პირადობის მოწმობაშია.", "en": "Who are you sending to? Write the recipient's first and last name exactly as on their ID." },
+      { "from": "user", "ka": "ნინო ბერიძე", "en": "Nino Beridze" },
+      { "from": "bot", "ka": "რომელ ბანკში მიიღებს ნინო თანხას?", "en": "Which bank will Nino receive the money in?", "buttons": [ { "ka": "TBC", "en": "TBC" }, { "ka": "საქართველოს ბანკი", "en": "Bank of Georgia" }, { "ka": "სხვა", "en": "Other" } ] },
+      { "from": "user", "ka": "TBC", "en": "TBC" },
+      { "from": "bot", "ka": "ნინოს WhatsApp ნომერი? ჩარიცხვისას მასაც შევატყობინებთ.", "en": "Nino's WhatsApp number? We'll let her know when the money arrives." },
+      { "from": "user", "ka": "+995 5XX XX XX XX", "en": "+995 5XX XX XX XX" }
+    ],
+    "popup": {
+      "whatHappens": "The bot asks for the recipient's name exactly as on their ID, their bank (TBC, Bank of Georgia or Other) and their WhatsApp number. The recipient is saved for next time.",
+      "partner": {
+        "demo": "Stored in our own database.",
+        "live": "Recipient data is passed to the partner, who checks it at payout."
+      },
+      "alternatives": [
+        "Cash pickup at a partner branch, with the code sent straight to the recipient's WhatsApp",
+        "Card-number payout, if the partner supports it"
+      ],
+      "risks": [
+        "A name that doesn't match the bank account makes the payout fail or come back"
+      ],
+      "unverified": [
+        "Whether the recipient's IBAN may be asked in the chat. Until Meta or the BSP confirm it, the IBAN goes on the secure page (step 7)."
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "slug": "quote-and-confirm",
+    "lane": "front",
+    "icon": "receipt",
+    "color": "#F2B705",
+    "title": { "ka": "ფასი და დადასტურება", "en": "Quote and confirm" },
+    "short": { "ka": "საკომისიო, კურსი, ლარი", "en": "Fee, rate, GEL received" },
+    "chat": [
+      { "from": "bot", "ka": "გზავნით: 200.00 € · საკომისიო: 0.00 € (პირველი გადარიცხვა უფასოა) · კურსი: 1 € = 3.10 ₾ · ნინო მიიღებს: 620.00 ₾ · ჩარიცხვა: დღესვე. ვადასტურებთ?", "en": "You send: €200.00 · Fee: €0.00 (first transfer free) · Rate: €1 = ₾3.10 · Nino gets: ₾620.00 · Arrives: today. Confirm?", "buttons": [ { "ka": "დადასტურება", "en": "Confirm" }, { "ka": "შეცვლა", "en": "Change" } ], "note": "Placeholder: the 3.10 rate and the free first transfer are illustrations, not real prices" },
+      { "from": "user", "ka": "დადასტურება", "en": "Confirm" }
+    ],
+    "popup": {
+      "whatHappens": "One message shows amount, fee, rate, lari received and arrival time. The user taps Confirm or Change. The quote is locked for a short time (for example 15 minutes).",
+      "partner": {
+        "demo": "Fixed demo rate from a config file (placeholder 3.10).",
+        "live": "Live quote from the partner's API. The rate includes the partner's FX margin and Ontetri's revenue share."
+      },
+      "alternatives": [
+        "A comparison line (\"A bank transfer would give ~₾X less\"), only once we have real, checked numbers"
+      ],
+      "risks": [
+        "The rate moves between quote and payment",
+        "The price must be all-in and clear. EU rules on transparent fees and exchange rates apply to the partner, and our copy must not contradict them"
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "slug": "identity-check",
+    "lane": "front",
+    "icon": "id",
+    "color": "#2BB3C0",
+    "title": { "ka": "ვინაობის დადასტურება", "en": "Identity check" },
+    "short": { "ka": "მხოლოდ პირველად", "en": "First time only, 2 minutes" },
+    "chat": [
+      { "from": "bot", "ka": "პირველი გადარიცხვისთვის საჭიროა ვინაობის დადასტურება. ეს ერთხელ ხდება და 2 წუთს გრძელდება. 👇 [ლინკი]", "en": "For your first transfer we need to verify your identity. It's one time and takes 2 minutes. 👇 [link]" }
+    ],
+    "popup": {
+      "whatHappens": "The sender uploads an ID or residence permit and takes a selfie on a secure page. EU anti-money-laundering rules require it for money transfer. It happens once. Higher amounts may also need proof of address or source of funds.",
+      "partner": {
+        "demo": "Mock page, auto-approved (\"Verified ✅\").",
+        "live": "The partner's hosted identity check, or an identity vendor the partner approves (for example Sumsub, Onfido or Veriff)."
+      },
+      "alternatives": [
+        "Video-call identity check",
+        "In-person check at a partner agent office in Italy"
+      ],
+      "risks": [
+        "This is the step where most people drop off",
+        "Senders without a valid Italian residence permit may be rejected",
+        "ID photos are never collected inside WhatsApp"
+      ],
+      "unverified": [
+        "Which identity vendor the partner uses"
+      ]
+    }
+  },
+  {
+    "id": 7,
+    "slug": "pay-secure-page",
+    "lane": "front",
+    "icon": "card",
+    "color": "#7B3FE4",
+    "title": { "ka": "გადახდა უსაფრთხო გვერდზე", "en": "Pay on the secure page" },
+    "short": { "ka": "IBAN და ბარათი, არა ჩატში", "en": "IBAN and card, never in the chat" },
+    "chat": [
+      { "from": "bot", "ka": "გადაიხადეთ უსაფრთხო გვერდზე 👇 [ლინკი]. ბარათის მონაცემებს ჩატში არასდროს ვითხოვთ.", "en": "Pay on the secure page 👇 [link]. We never ask for card details in the chat." },
+      { "from": "bot", "ka": "✅ გადახდა მიღებულია. კოდი: ONT-4821. შეგატყობინებთ, როცა ნინო თანხას მიიღებს.", "en": "✅ Payment received. Reference: ONT-4821. We'll tell you when Nino gets the money." }
+    ],
+    "popup": {
+      "whatHappens": "The bot sends a link. The page shows the locked quote, asks for the recipient's IBAN (GE plus 20 characters, validated) and takes the card (debit, Postepay, Apple Pay or Google Pay). Then the user goes back to WhatsApp and gets a reference.",
+      "partner": {
+        "demo": "Stripe Checkout in test mode. Test card 4242 4242 4242 4242. No real money moves.",
+        "live": "The licensed partner's hosted payment page, or a licensed payment provider the partner uses."
+      },
+      "alternatives": [
+        "SEPA bank transfer (cheaper, slower)",
+        "Cash at shops with a code (later phase)"
+      ],
+      "risks": [
+        "Card fraud and chargebacks; the partner's fraud rules may block some cards",
+        "3-D Secure adds a step",
+        "Ontetri must never see full card numbers"
+      ],
+      "unverified": [
+        "Whether the recipient's IBAN may be collected in the chat instead (WhatsApp policy)"
+      ]
+    }
+  },
+  {
+    "id": 8,
+    "slug": "collection-and-compliance",
+    "lane": "background",
+    "icon": "shield",
+    "color": "#5A6472",
+    "title": { "ka": "შემოწმება", "en": "Collection and checks" },
+    "short": { "ka": "ბარათი, სანქციები, AML", "en": "Card charge, sanctions, AML" },
+    "chat": [],
+    "popup": {
+      "whatHappens": "The card is charged and the euros land in the partner's safeguarded account, kept apart from the partner's own money. The partner screens sender and recipient against sanctions lists and runs anti-money-laundering and fraud checks. Suspicious transfers are held for review. The sender's status: \"Payment received\".",
+      "partner": {
+        "demo": "Stripe test webhook (checkout.session.completed), then a simulated \"compliance OK\" a few seconds later.",
+        "live": "The licensed partner collects and checks. Partner named only after a signed contract."
+      },
+      "alternatives": [
+        "If the partner only does payout (Thunes-style), an EU-licensed payment institution collects the euros and runs the checks"
+      ],
+      "risks": [
+        "False positives delay real transfers"
+      ],
+      "unverified": [
+        "Whether Ontetri counts as an agent with its own anti-money-laundering duties (OAM registration in Italy). A lawyer must confirm."
+      ]
+    }
+  },
+  {
+    "id": 9,
+    "slug": "fx-and-payout",
+    "lane": "background",
+    "icon": "exchange",
+    "color": "#3D7DD8",
+    "title": { "ka": "ევრო → ლარი", "en": "FX and payout" },
+    "short": { "ka": "კონვერტაცია და ჩარიცხვა", "en": "EUR to GEL, sent to the bank" },
+    "chat": [
+      { "from": "bot", "ka": "💸 თანხა გაიგზავნა საქართველოში.", "en": "💸 Money sent to Georgia." }
+    ],
+    "popup": {
+      "whatHappens": "The partner converts euros to lari (the only legal tender in Georgia) and sends them through its Georgian bank network to the recipient's account. The partner's webhook tells Ontetri: sent, delivered or failed. The sender's status: \"Money sent to Georgia\".",
+      "partner": {
+        "demo": "A simulated payout provider (our own small service) moves the status forward on timers.",
+        "live": "A licensed partner that pays out at TBC, Bank of Georgia and other Georgian banks. Partner named only after a signed contract."
+      },
+      "alternatives": [
+        "Account deposit through a large global remitter",
+        "Payout networks (Wise Platform, Thunes or TerraPay style)",
+        "Later: USDC as the settlement layer behind the scenes (see What's next)"
+      ],
+      "risks": [
+        "The payout fails on a name mismatch and the money comes back slowly",
+        "Partner downtime",
+        "Prefunding cost for the partner"
+      ],
+      "unverified": [
+        "Weekend and holiday processing at Georgian banks"
+      ]
+    }
+  },
+  {
+    "id": 10,
+    "slug": "family-receives",
+    "lane": "front",
+    "icon": "flag",
+    "color": "#E8542E",
+    "title": { "ka": "ოჯახმა მიიღო", "en": "Family receives GEL" },
+    "short": { "ka": "ლარი ანგარიშზე + WhatsApp", "en": "Lari in the account + a message" },
+    "chat": [
+      { "from": "bot", "label": "To the sender", "ka": "🎉 ნინომ მიიღო 620.00 ₾ TBC ანგარიშზე.", "en": "🎉 Nino received ₾620.00 in her TBC account.", "note": "Placeholder amount (based on the example 3.10 rate)" },
+      { "from": "bot_to_recipient", "label": "To Nino", "ka": "გამარჯობა ნინო! თემურმა გამოგიგზავნათ 620.00 ₾. თანხა უკვე თქვენს TBC ანგარიშზეა. — Ontetri", "en": "Hi Nino! Temuri sent you ₾620.00. It's already in your TBC account. — Ontetri" },
+      { "from": "bot", "label": "Next time", "ka": "გავუგზავნოთ ისევ 200 € ნინოს?", "en": "Send €200 to Nino again?", "buttons": [ { "ka": "დიახ", "en": "Yes" }, { "ka": "სხვა თანხა", "en": "Different amount" } ] }
+    ],
+    "popup": {
+      "whatHappens": "Lari appear in Nino's TBC or Bank of Georgia account. Nino gets a WhatsApp message from Ontetri and the sender gets \"Delivered ✅\". Next time the bot offers to repeat the transfer in one tap.",
+      "partner": {
+        "demo": "A fake deposit message sent to a teammate's phone, clearly labelled \"DEMO\".",
+        "live": "The partner confirms delivery; the receiving bank (TBC or Bank of Georgia) credits the account."
+      },
+      "alternatives": [
+        "A partnership with TBC or Bank of Georgia so the deposit shows a \"Sent with Ontetri\" note in their app"
+      ],
+      "risks": [
+        "The demo deposit message must not copy TBC's or Bank of Georgia's logo or SMS style"
+      ],
+      "unverified": [
+        "Messaging Nino first needs an approved WhatsApp template and some form of opt-in. Check with Meta or the BSP."
+      ]
+    }
+  }
+]
