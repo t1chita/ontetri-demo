@@ -3,7 +3,7 @@ import { store } from "./state.js";
 import { bus } from "./channels/bus.js";
 import { runInOrder } from "./channels/webhook-guard.js";
 import { understand } from "./agent/index.js";
-import { AgentContext, Intent } from "./agent/intent.js";
+import { AgentContext, emptyIntent, Intent } from "./agent/intent.js";
 import { parseWithRules } from "./agent/rules.js";
 import { buildQuote, eurCentsForGel, isQuoteExpired } from "./domain/fees.js";
 import { toCents, fromCents, formatEur, formatGel } from "./domain/money.js";
@@ -13,6 +13,7 @@ import { getEurGel } from "./rates/nbg.js";
 import { config } from "./config.js";
 import { ka, statusKa } from "./copy.js";
 import { issuePayLink } from "./payments/service.js";
+import { IMAGE_MEMORY_MS, recentImage } from "./support/images.js";
 import { endHandoff, inHandoff, parseOperatorCommand, startHandoff, wantsBot, wantsHuman } from "./support/handoff.js";
 
 /**
@@ -71,6 +72,24 @@ export async function handleIncoming(from: string, text: string, profileName?: s
       user.history.push({ role: "user", text });
       await reply(user, { text: ka.operator });
       await bus.send({ to: op, text: ka.opNewChat(from, user.name, recent) });
+      // The photo they just sent goes along with what the bot read on it, so they don't explain it again.
+      const img = recentImage(user);
+      if (img) await bus.send({ to: op, text: ka.opImage(from, user.name, img.summary), image: { mediaId: img.mediaId } });
+      user.lastImage = undefined;
+    }
+    store.save();
+    return;
+  }
+  // A recipient name read from a photo is used only after the customer taps "yes"; any other message drops it.
+  const pendingName = user.pendingImageName;
+  user.pendingImageName = undefined;
+  if (text === "btn_name_yes" || text === "btn_name_no") {
+    user.lastSeenAt = new Date().toISOString();
+    user.history.push({ role: "user", text: text === "btn_name_yes" ? "კი" : "არა" });
+    if (text === "btn_name_yes" && pendingName && Date.now() - Date.parse(pendingName.at) < IMAGE_MEMORY_MS) {
+      await handleSender(user, { ...emptyIntent("send_money"), recipient_name: pendingName.name });
+    } else {
+      await reply(user, { text: ka.imageNameDeclined });
     }
     store.save();
     return;
