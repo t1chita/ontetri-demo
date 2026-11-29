@@ -218,11 +218,11 @@ export function Journey() {
                   </div>
                   <div>
                     <dt>{t.fee}</dt>
-                    <dd>€3.00</dd>
+                    <dd>€4.50</dd>
                   </div>
                   <div className="payment-total">
                     <dt>{t.total}</dt>
-                    <dd>€303.00</dd>
+                    <dd>€304.50</dd>
                   </div>
                 </dl>
                 <p className="payment-security">

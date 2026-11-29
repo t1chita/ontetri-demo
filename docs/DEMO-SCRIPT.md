@@ -37,8 +37,8 @@ tap."
 
 ## What not to claim on stage
 
-- **Price.** At a 1% fee a €300 card payment loses money (card fee about 1.5% + €0.25 plus the exchange spread).
-  Say "a lower fee than transfer shops" until the fee is decided, or show the unit-economics table honestly.
+- **Price.** The fee is 1.5% by bank transfer and 2.5% by card. On €300 that leaves about €1.47 (bank) or €1.13 (card)
+  after the measured Stripe fee and an assumed 0.5% exchange spread; the spread is still an estimate, so say so.
 - **Licences and partners.** Say "will work with" a licensed EU partner and an NBG-registered exchange; none is signed.
 - **Real transfers.** Everything is test mode; no real money moves.
 

@@ -5,7 +5,7 @@ import { Cents } from "./money.js";
  *
  * Money path: card (Stripe) -> on-ramp EUR->EURC -> Solana -> Georgian exchange EURC->GEL/EUR -> bank payout.
  * The recipient always gets exactly what the quote promised (NBG rate, no margin). Whatever the real
- * market chain costs on top of that is OnTetri's cost, paid out of the 1% fee. This shows whether
+ * market chain costs on top of that is OnTetri's cost, paid out of the fee. This shows whether
  * the fee actually covers it.
  */
 export interface Economics {

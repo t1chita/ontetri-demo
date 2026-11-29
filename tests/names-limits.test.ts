@@ -133,8 +133,8 @@ describe("lari amounts in the chat", () => {
     await handleIncoming(NANA, "599 12 34 56");
     const q = lastTo(NANA).text;
     expect(q).toContain("ანა მიიღებს: 1550.00 ₾");
-    expect(q).toContain("თქვენ იხდით: €500.00 + საკომისიო €5.00 (1%)");
-    expect(q).toContain("სულ გადასახდელი: €505.00");
+    expect(q).toContain("თქვენ იხდით: €500.00 + საკომისიო €7.50 (1.5%)");
+    expect(q).toContain("სულ გადასახდელი: €507.50");
   });
 
   it("applies the euro limits to lari amounts and shows both currencies", async () => {

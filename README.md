@@ -11,7 +11,7 @@ This is the hackathon build. Real partners are simulated; the chat, prices, ledg
 | Chat in Georgian (also Latin-letter Georgian and English) | Works. Uses Groq or Claude when a key is set (`LLM_PROVIDER`), a built-in rule parser otherwise |
 | Understands context: "300 ევრო ანას", "59 - Georgia", "იგივე", phone numbers | Works |
 | Sender gives only recipient's name + phone; recipient adds their own card/IBAN | Works |
-| Price: 1% fee (min €1), NBG official rate with no margin, or euros with no conversion | Works (NBG API, offline fallback rate) |
+| Price: 1.5% fee by bank transfer, 2.5% by card (min €1), NBG official rate with no margin, or euros with no conversion | Works (NBG API, offline fallback rate) |
 | Payment page: one-time ID check, test card, saved card | Simulated ID check and card |
 | Solana: test euro token (6 decimals like EURC) sent from OnTetri wallet to exchange wallet | Works on devnet after `npm run solana:setup`; `simulated` mode offline |
 | Georgian exchange + payout to card | Simulated |

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { amountSchema, cardTotal, fallbackQuote, waitlistSchema } from "@/lib/ontetri";
 describe("Pilot rules", () => {
-  it("charges 1% for 300 euros", () => {
-    expect(fallbackQuote(300).feeEur).toBe(3);
-    expect(fallbackQuote(300).totalEur).toBe(303);
+  it("charges 1.5% for 300 euros", () => {
+    expect(fallbackQuote(300).feeEur).toBe(4.5);
+    expect(fallbackQuote(300).totalEur).toBe(304.5);
   });
-  it("charges 2% by card", () => {
-    expect(fallbackQuote(300).cardTotalEur).toBe(306);
-    expect(cardTotal({ ...fallbackQuote(300), cardTotalEur: undefined })).toBe(306);
+  it("charges 2.5% by card", () => {
+    expect(fallbackQuote(300).cardTotalEur).toBe(307.5);
+    expect(cardTotal({ ...fallbackQuote(300), cardTotalEur: undefined })).toBe(307.5);
     expect(fallbackQuote(10).cardTotalEur).toBe(11);
   });
   it("accepts the app option for current service", () => {

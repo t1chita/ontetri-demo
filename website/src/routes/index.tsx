@@ -29,7 +29,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "იტალიიდან საქართველოში თანხის გაგზავნა ქართულენოვანი WhatsApp მიმოწერით. საკომისიო 1% საბანკო გადარიცხვით, 2% ბარათით, და ეროვნული ბანკის კურსი. შემოგვიერთდით პილოტში.",
+          "იტალიიდან საქართველოში თანხის გაგზავნა ქართულენოვანი WhatsApp მიმოწერით. საკომისიო 1.5% საბანკო გადარიცხვით, 2.5% ბარათით, და ეროვნული ბანკის კურსი. შემოგვიერთდით პილოტში.",
       },
       { property: "og:title", content: "OnTetri — ოჯახთან, უფრო ახლოს" },
       {
@@ -59,7 +59,7 @@ const copy = {
     priceEyebrow: "რა ღირს",
     priceTitle: ["თქვენი თანხა.", "ოჯახის თანხა."],
     priceLead: [
-      "1% საბანკო გადარიცხვით, 2% ბარათით, მინიმუმ €1.",
+      "1.5% საბანკო გადარიცხვით, 2.5% ბარათით, მინიმუმ €1.",
       "ოფიციალური კურსი. ყველა ხარჯი — წინასწარ.",
     ],
     compare: "სხვა სერვისებთან შედარება · €300",
@@ -83,7 +83,7 @@ const copy = {
     faqs: [
       [
         "რა ღირს თანხის გაგზავნა?",
-        "საპილოტე საკომისიოა 1% საბანკო გადარიცხვით, 2% ბარათით, მინიმუმ 1 ევრო. მაგალითად, 300 ევროს გაგზავნისას საბანკო გადარიცხვით საკომისიო 3 ევროა და სულ იხდით 303 ევროს; ბარათით — 306 ევროს. ოჯახი თანხას ეროვნული ბანკის კურსით მიიღებს, კურსში დამატებითი დანაკარგის გარეშე.",
+        "საპილოტე საკომისიოა 1.5% საბანკო გადარიცხვით, 2.5% ბარათით, მინიმუმ 1 ევრო. მაგალითად, 300 ევროს გაგზავნისას საბანკო გადარიცხვით საკომისიო 4.50 ევროა და სულ იხდით 304.50 ევროს; ბარათით — 307.50 ევროს. ოჯახი თანხას ეროვნული ბანკის კურსით მიიღებს, კურსში დამატებითი დანაკარგის გარეშე.",
       ],
       [
         "რამდენ ხანში მივა თანხა?",
@@ -130,7 +130,7 @@ const copy = {
     priceEyebrow: "Pricing",
     priceTitle: ["Your money.", "Your family's money."],
     priceLead: [
-      "1% by bank transfer, 2% by card, minimum €1.",
+      "1.5% by bank transfer, 2.5% by card, minimum €1.",
       "Official rate. Every cost shown upfront.",
     ],
     compare: "Compare with other services · €300",
@@ -154,7 +154,7 @@ const copy = {
     faqs: [
       [
         "How much does sending cost?",
-        "The pilot fee is 1% by bank transfer, 2% by card, minimum €1. For example, sending €300 by bank transfer costs a €3 fee, so you pay €303 in total; by card, €306. Your family receives the money at the National Bank rate, with no extra loss in the rate.",
+        "The pilot fee is 1.5% by bank transfer, 2.5% by card, minimum €1. For example, sending €300 by bank transfer costs a €4.50 fee, so you pay €304.50 in total; by card, €307.50. Your family receives the money at the National Bank rate, with no extra loss in the rate.",
       ],
       [
         "How long will the money take?",
@@ -192,7 +192,7 @@ const comparisons = [
   ["Ria", "788.32", "7.5"],
   ["Wise", "832.03", "2.4"],
   ["Remitly", "841.62", "2.5"],
-  ["OnTetri", "852.18", "1.0"],
+  ["OnTetri", "852.18", "1.5"],
 ];
 
 const chapters = [

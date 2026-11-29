@@ -95,7 +95,7 @@ Private repo: https://github.com/t1chita/ontetri-demo. New work arrives as pull 
 
 ## 7b. Decisions only you can make
 
-- **Fee.** At 1% a €300 card payment loses about €3.30 (card fee ~1.5% + €0.25, exchange spread ~0.5%). Options: ~2% fee, pay-by-bank (SEPA Instant), or a better partner rate.
+- **Fee.** Decided 29 Nov: 1.5% by bank transfer, 2.5% by card (was 1% / 2%, which lost money at demo costs). Still open: a written exchange quote to confirm the 0.5% spread assumption.
 - **Stripe account country.** The test account settles in Swiss francs, which made the test fee 5.4%. A real account must be EU with EUR settlement.
 
 ## 8. In parallel (business)

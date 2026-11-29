@@ -53,7 +53,7 @@ describe("grounded service questions", () => {
     expect(parseWithRules(text, { step: u.step, knownRecipients: [], recentChat: [] })).toEqual(emptyIntent("ask_fees"));
     await handleIncoming(S, text); expect(u.draft).toEqual(before); expect(u.step).toBe("need_recipient_phone");
     // Same policy as payment quotes, not model-provided values.
-    expect(calcFee(20000, { percent: config.feePercent, minCents: 100 })).toBe(200);
+    expect(calcFee(20000, { percent: config.feePercent, minCents: 100 })).toBe(300);
     expect(cardExtraCents({ amountCents: 20000 }, config.cardExtraPercent)).toBe(200);
   });
   it("limits and timing questions route correctly for a recipient too", async () => {
