@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { ChatLine, OutMessage } from "./types.js";
-import { sendWhatsApp } from "./whatsapp.js";
+import { sendTemplate, sendWhatsApp } from "./whatsapp.js";
+import { store } from "../state.js";
 import { config } from "../config.js";
 
 /**
@@ -35,6 +36,30 @@ class Bus extends EventEmitter {
   }
 
   async send(msg: OutMessage) {
+    const realWhatsApp = config.whatsapp.enabled && !msg.to.startsWith("sim:") && !this.simPhones.has(msg.to);
+    if (realWhatsApp && msg.recipientNotification) {
+      const user = store.user(msg.to);
+      const lastInbound = Date.parse(user.lastWhatsAppAt ?? "");
+      if (!Number.isFinite(lastInbound) || Date.now() - lastInbound >= 24 * 60 * 60_000) {
+        user.pendingRecipientMessages ??= [];
+        user.pendingRecipientMessages.push(msg);
+        store.save();
+        if (Date.now() - Date.parse(user.recipientTemplateAt ?? "1970-01-01") >= 60 * 60_000) {
+          // Reserve before dispatch, so a network timeout cannot cause an immediate duplicate template.
+          user.recipientTemplateAt = new Date().toISOString();
+          store.save();
+          try {
+            await sendTemplate(msg.to);
+            user.recipientTemplateAt = new Date().toISOString();
+            store.save();
+            this.record("out", { to: msg.to, text: `[${config.whatsapp.recipientTemplate}]` });
+          } catch (err) {
+            console.error("Recipient template send failed; details retained:", (err as Error).message);
+          }
+        }
+        return;
+      }
+    }
     this.record("out", msg);
     if (config.whatsapp.enabled && !msg.to.startsWith("sim:") && !this.simPhones.has(msg.to)) {
       try {
@@ -42,6 +67,30 @@ class Bus extends EventEmitter {
       } catch (err) {
         console.error("WhatsApp send failed:", (err as Error).message);
       }
+    }
+  }
+
+  /** Called only after an actual inbound WhatsApp message reopens its 24-hour window. */
+  async flushRecipientMessages(phone: string) {
+    const user = store.user(phone);
+    const lastInbound = Date.parse(user.lastWhatsAppAt ?? "");
+    if (!Number.isFinite(lastInbound) || Date.now() - lastInbound >= 24 * 60 * 60_000) return;
+    while (user.pendingRecipientMessages?.length) {
+      const msg = user.pendingRecipientMessages[0];
+      if (!msg) return;
+      try {
+        await sendWhatsApp(msg);
+      } catch (err) {
+        user.uncertainRecipientMessages ??= [];
+        user.uncertainRecipientMessages.push(msg);
+        user.pendingRecipientMessages.shift();
+        store.save();
+        console.error("Pending recipient send failed; retained for operator review:", (err as Error).message);
+        return;
+      }
+      user.pendingRecipientMessages.shift();
+      store.save();
+      this.record("out", msg);
     }
   }
 

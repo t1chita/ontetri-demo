@@ -58,6 +58,8 @@ export const config = {
   claudeModel: process.env.CLAUDE_MODEL || "claude-opus-5-5",
   groqKey: process.env.GROQ_API_KEY || "",
   groqModel: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+  /** Separate production model, used only after confirmed Groq rate-limit rejections. Empty disables it. */
+  groqFallbackModel: process.env.GROQ_FALLBACK_MODEL ?? "openai/gpt-oss-20b",
   llmProvider: pickProvider(process.env.LLM_PROVIDER, process.env.GROQ_API_KEY, process.env.ANTHROPIC_API_KEY),
   solanaMode: (process.env.SOLANA_MODE === "devnet" ? "devnet" : "simulated") as "devnet" | "simulated",
   solanaRpcUrl: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
@@ -83,6 +85,9 @@ export const config = {
   payLinkTtlMinutes: num("PAY_LINK_TTL_MINUTES", 30),
   whatsapp: {
     enabled: process.env.WHATSAPP_ENABLED === "true",
+    recipientTemplate: process.env.WHATSAPP_RECIPIENT_TEMPLATE || "ontetri_transfer_update",
+    templateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE || "ka",
+    templateApproved: process.env.WHATSAPP_TEMPLATE_APPROVED === "true",
     token: process.env.WHATSAPP_TOKEN || "",
     phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || "",
     verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || "",

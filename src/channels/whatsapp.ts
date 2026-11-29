@@ -95,31 +95,20 @@ export async function sendWhatsApp(msg: OutMessage, fetchImpl: typeof fetch = fe
   }
 }
 
-/**
- * Sends an approved template. Business-initiated messages outside WhatsApp's 24-hour window must be templates.
- * Test numbers come with "hello_world" (en_US). Production needs our own Georgian template
- * ("ontetri_recipient_invite") submitted for approval in WhatsApp Manager.
- */
-export async function sendTemplate(to: string, name = "hello_world", language = "en_US", fetchImpl: typeof fetch = fetch) {
-  await post(
-    { messaging_product: "whatsapp", to: to.replace(/^\+/, ""), type: "template", template: { name, language: { code: language } } },
-    fetchImpl,
-  );
+/** Send only the configured, approved Georgian utility template; never hello_world. */
+export async function sendTemplate(to: string, name = config.whatsapp.recipientTemplate, language = config.whatsapp.templateLanguage, fetchImpl: typeof fetch = fetch) {
+  if (!config.whatsapp.templateApproved) throw new Error("Georgian WhatsApp template is not marked approved; submit it to Meta first");
+  await post({ messaging_product: "whatsapp", to: to.replace(/^\+/, ""), type: "template", template: { name, language: { code: language } } }, fetchImpl);
 }
 
-// Phones we already sent a re-engagement template to recently, so a failing template can't loop.
 const templated = new Map<string, number>();
-
-/** On a 24-hour-window failure (131047), send the template once per phone per hour so the person can reply. */
+/** Legacy delivery-window callback recovery uses the same Georgian template. A template does NOT open the window: the customer's reply does. */
 export async function reengage(phone: string) {
   const last = templated.get(phone) ?? 0;
   if (Date.now() - last < 60 * 60_000) return false;
-  templated.set(phone, Date.now());
   await sendTemplate(phone);
-  console.warn(
-    `[delivery] sent template "hello_world" to ${phone} to open the conversation. ` +
-      `For production, submit a Georgian template "ontetri_recipient_invite" for approval and send that instead.`,
-  );
+  templated.set(phone, Date.now());
+  console.warn(`[delivery] sent Georgian utility template to ${phone}; waiting for their reply`);
   return true;
 }
 

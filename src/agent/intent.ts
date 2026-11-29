@@ -11,6 +11,9 @@ export const IntentSchema = z.object({
     "give_recipient_phone", // gave the recipient's phone number
     "received", // recipient says the money arrived
     "status", // where is my money?
+    "ask_fees",
+    "ask_limits",
+    "ask_timing",
     "help", // how does it work, fees, human please
     "greeting",
     "other",

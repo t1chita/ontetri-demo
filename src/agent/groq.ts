@@ -13,10 +13,12 @@ const intentJsonSchema = (() => {
 })();
 
 // Remembers that the current model rejected json_schema, so later calls skip straight to json_object.
-let jsonSchemaUnsupported = false;
+const jsonSchemaUnsupported = new Set<string>();
+const cooldowns = new Map<string, number>();
 
 export function _resetGroqState() {
-  jsonSchemaUnsupported = false;
+  jsonSchemaUnsupported.clear();
+  cooldowns.clear();
 }
 
 /** Pulls an Intent out of an OpenAI-compatible chat completion body. Throws if missing or invalid. */
@@ -30,7 +32,7 @@ export function intentFromCompletion(body: unknown): Intent {
   return parsed.data;
 }
 
-async function call(text: string, ctx: AgentContext, mode: "json_schema" | "json_object", fetchImpl: typeof fetch) {
+async function call(text: string, ctx: AgentContext, mode: "json_schema" | "json_object", fetchImpl: typeof fetch, model: string) {
   const system =
     mode === "json_object"
       ? `${SYSTEM_PROMPT}\n\nAnswer with one JSON object only, matching this JSON Schema:\n${JSON.stringify(intentJsonSchema)}`
@@ -39,10 +41,10 @@ async function call(text: string, ctx: AgentContext, mode: "json_schema" | "json
     method: "POST",
     headers: { Authorization: `Bearer ${config.groqKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: config.groqModel,
+      model,
       temperature: 0,
       // gpt-oss models reason before answering; "low" keeps latency and token use down.
-      ...(config.groqModel.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+      ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
       messages: [
         { role: "system", content: system },
         { role: "user", content: userTurn(text, ctx) },
@@ -56,18 +58,31 @@ async function call(text: string, ctx: AgentContext, mode: "json_schema" | "json
   });
 }
 
-/** Extracts the intent with a Groq-hosted model. Throws on any error; the caller falls back to rules. */
+/** A confirmed 429 has not executed inference: try one different Groq model, never replay an unknown outcome. */
 export async function parseWithGroq(text: string, ctx: AgentContext, fetchImpl: typeof fetch = fetch): Promise<Intent> {
-  if (!jsonSchemaUnsupported) {
-    const res = await call(text, ctx, "json_schema", fetchImpl);
-    if (res.ok) return intentFromCompletion(await res.json());
+  const models = [...new Set([config.groqModel, config.groqFallbackModel].filter(Boolean))];
+  for (const model of models) {
+    if ((cooldowns.get(model) ?? 0) > Date.now()) continue;
+    let mode: "json_schema" | "json_object" = jsonSchemaUnsupported.has(model) ? "json_object" : "json_schema";
+    let res = await call(text, ctx, mode, fetchImpl, model);
+    if (res.status === 400 && mode === "json_schema") {
+      // Consume the rejection before a new, corrected request. Capability is cached per model.
+      await res.text();
+      jsonSchemaUnsupported.add(model);
+      mode = "json_object";
+      res = await call(text, ctx, mode, fetchImpl, model);
+    }
+    if (res.ok) {
+      if (model !== config.groqModel) console.info(`[groq] rate-limit fallback: ${model}`);
+      return intentFromCompletion(await res.json());
+    }
     const err = await res.text();
-    // 400 means this model doesn't do structured outputs (or rejected the schema): retry in JSON mode.
-    if (res.status !== 400) throw new Error(`Groq HTTP ${res.status}: ${err.slice(0, 300)}`);
-    jsonSchemaUnsupported = true;
-    console.warn(`Groq model ${config.groqModel} rejected json_schema, using json_object: ${err.slice(0, 200)}`);
+    if (res.status !== 429) throw new Error(`Groq HTTP ${res.status}: ${err.slice(0, 300)}`);
+    const retry = res.headers.get("retry-after");
+    const seconds = retry === null ? NaN : Number(retry);
+    const until = Number.isFinite(seconds) ? Date.now() + Math.max(1, seconds) * 1000 : Date.parse(retry ?? "");
+    cooldowns.set(model, Number.isFinite(until) ? until : Date.now() + 60_000);
+    console.warn(`[groq] ${model} rate limited; trying the next configured model`);
   }
-  const res = await call(text, ctx, "json_object", fetchImpl);
-  if (!res.ok) throw new Error(`Groq HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  return intentFromCompletion(await res.json());
+  throw new Error("Groq HTTP 429: all configured models are rate limited; using offline understanding");
 }
