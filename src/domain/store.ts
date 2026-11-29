@@ -54,6 +54,10 @@ export interface User {
   /** Delivery may have started; retained for operator review, never blindly replayed. */
   uncertainRecipientMessages?: OutMessage[];
   recipientTemplateAt?: string;
+  /** A recipient name read from a photo, waiting for the customer's yes/no. Never used before they confirm. */
+  pendingImageName?: { name: string; at: string };
+  /** The customer's latest photo (WhatsApp media id + safe summary), passed to the operator on hand-off. Never set for card photos. */
+  lastImage?: { mediaId: string; summary: string; at: string };
 }
 
 interface Snapshot {

@@ -32,6 +32,7 @@ import { buildQuote, cardTotalCents } from "./domain/fees.js";
 import { describeProvider } from "./agent/index.js";
 import { requireAdmin } from "./auth.js";
 import { inHandoff } from "./support/handoff.js";
+import { handleIncomingImage } from "./support/images.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, "..", "public");
@@ -346,7 +347,7 @@ app.get("/webhooks/whatsapp", (req, res) => {
 });
 
 const WA_TEXT_ONLY =
-  "ჯერჯერობით მხოლოდ ტექსტს ვკითხულობ 🙏 ფოტოს, ხმოვანს და სტიკერს ვერ ვხედავ.\n\nმომწერეთ, მაგალითად: „300 ევრო ანას“";
+  "ჯერჯერობით ტექსტს და ფოტოს ვკითხულობ 🙏 ხმოვანს, ვიდეოს და სტიკერს ვერ ვხედავ.\n\nმომწერეთ, მაგალითად: „300 ევრო ანას“";
 const WA_TOO_FAST = "ძალიან ბევრი შეტყობინება ერთად 🙂 ერთ წუთში ისევ მომწერეთ.";
 
 app.post("/webhooks/whatsapp", (req, res) => {
@@ -389,6 +390,15 @@ app.post("/webhooks/whatsapp", (req, res) => {
       continue;
     }
     if (m.id) void markReadAndTyping(m.id);
+    if (m.image) {
+      const image = m.image;
+      // Photos wait their turn in the same per-person queue as text, so a photo and a tap can't race.
+      runInOrder(m.from, async () => {
+        await bus.flushRecipientMessages(m.from);
+        await handleIncomingImage(m.from, image, names[m.from]);
+      }).catch((e) => console.error("handleIncomingImage failed:", e));
+      continue;
+    }
     if (!m.readable && !inHandoff(store.user(m.from))) {
       bus.send({ to: m.from, text: WA_TEXT_ONLY }).catch((e) => console.warn("send failed:", e.message));
       continue;

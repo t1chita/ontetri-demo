@@ -42,6 +42,7 @@ Full demo script: [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md).
 | What | How |
 |---|---|
 | AI chat (Groq or Claude) | Put `GROQ_API_KEY=...` or `ANTHROPIC_API_KEY=...` in `.env`, optionally `LLM_PROVIDER=groq\|claude\|rules`, and restart. See [docs/YOUR-TASKS.md](docs/YOUR-TASKS.md), step 2 |
+| Reading photos | Works when `GROQ_API_KEY` is set (model `GROQ_VISION_MODEL`), with Claude as backup when `ANTHROPIC_API_KEY` is set. Without either, the bot asks the customer to type what the screen says. Payment-error screenshots, receipts, recipient details and operator hand-over are covered; a photo never marks a transfer paid. |
 | Card payments (Stripe test mode) | Put `STRIPE_PUBLISHABLE_KEY` / `STRIPE_SECRET_KEY` (test keys) in `.env` and restart. Without them the pay page uses a simulated card form. See [docs/YOUR-TASKS.md](docs/YOUR-TASKS.md), step 4 |
 | Real Solana devnet transfer | `npm run solana:setup`, then `SOLANA_MODE=devnet` in `.env` |
 | Real WhatsApp | See [docs/YOUR-TASKS.md](docs/YOUR-TASKS.md), step 3 |

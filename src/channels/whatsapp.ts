@@ -20,6 +20,9 @@ export function textPayload(msg: OutMessage) {
  */
 export function buildPayload(msg: OutMessage) {
   const to = msg.to.replace(/^\+/, "");
+  if (msg.image) {
+    return { messaging_product: "whatsapp", to, type: "image", image: { id: msg.image.mediaId, caption: msg.text.slice(0, 1024) } };
+  }
   if (msg.list?.rows.length) {
     const body = msg.link ? `${msg.text}\n\n${msg.link.label}: ${msg.link.url}` : msg.text;
     return {
@@ -119,6 +122,8 @@ export interface IncomingWhatsApp {
   id?: string;
   /** False for photos, voice notes, stickers, locations…: the bot can only read text and button taps. */
   readable: boolean;
+  /** A photo: read by the vision model instead of the text parser. */
+  image?: { mediaId: string; mime?: string; caption?: string };
 }
 
 export function parseWebhook(body: any): IncomingWhatsApp[] {
@@ -134,6 +139,18 @@ export function parseWebhook(body: any): IncomingWhatsApp[] {
         else if (m.type === "interactive" && m.interactive?.list_reply)
           out.push({ from, text: m.interactive.list_reply.id, id, readable: true });
         else if (m.type === "button") out.push({ from, text: m.button.payload ?? m.button.text, id, readable: true });
+        else if (m.type === "image" && typeof m.image?.id === "string")
+          out.push({
+            from,
+            text: "[image]",
+            id,
+            readable: false,
+            image: {
+              mediaId: m.image.id,
+              ...(typeof m.image.mime_type === "string" ? { mime: m.image.mime_type } : {}),
+              ...(typeof m.image.caption === "string" && m.image.caption.trim() ? { caption: m.image.caption.trim() } : {}),
+            },
+          });
         else out.push({ from, text: `[${m.type}]`, id, readable: false });
       }
     }
@@ -154,4 +171,25 @@ export async function markReadAndTyping(messageId: string, fetchImpl: typeof fet
   } catch (err) {
     console.warn("typing indicator failed:", (err as Error).message);
   }
+}
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/**
+ * Downloads a customer photo from WhatsApp (two steps: media id -> short-lived URL -> bytes).
+ * The bytes are only held in memory for reading; they are never written to disk.
+ */
+export async function fetchWhatsAppMedia(mediaId: string, fetchImpl: typeof fetch = fetch): Promise<{ bytes: Buffer; mime: string }> {
+  const headers = { Authorization: `Bearer ${config.whatsapp.token}` };
+  const meta = await fetchImpl(`${GRAPH}/${encodeURIComponent(mediaId)}`, { headers, signal: AbortSignal.timeout(10_000) });
+  if (!meta.ok) throw new Error(`WhatsApp media lookup ${meta.status}`);
+  const info = (await meta.json()) as { url?: string; mime_type?: string; file_size?: number };
+  const mime = String(info.mime_type ?? "").split(";")[0]!.trim().toLowerCase();
+  if (!info.url || !IMAGE_TYPES.includes(mime)) throw new Error(`Unsupported media type ${mime || "unknown"}`);
+  if (Number(info.file_size) > config.maxImageBytes) throw new Error("Image too large");
+  const file = await fetchImpl(info.url, { headers, signal: AbortSignal.timeout(15_000) });
+  if (!file.ok) throw new Error(`WhatsApp media download ${file.status}`);
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (!bytes.length || bytes.length > config.maxImageBytes) throw new Error("Image empty or too large");
+  return { bytes, mime };
 }

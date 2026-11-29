@@ -12,6 +12,8 @@ export interface OutMessage {
   link?: { url: string; label: string };
   /** A WhatsApp list menu: one button that opens up to 10 choices, each with an optional description. */
   list?: ListMenu;
+  /** A customer photo passed on to the operator by its WhatsApp media id; `text` becomes the caption. */
+  image?: { mediaId: string };
 }
 
 export interface ListRow {

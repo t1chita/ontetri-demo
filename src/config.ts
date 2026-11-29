@@ -60,6 +60,10 @@ export const config = {
   groqModel: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
   /** Separate production model, used only after confirmed Groq rate-limit rejections. Empty disables it. */
   groqFallbackModel: process.env.GROQ_FALLBACK_MODEL ?? "openai/gpt-oss-20b",
+  /** Reads customer photos (payment errors, receipts, bank details). Chat text stays on GROQ_MODEL. Empty disables Groq vision. */
+  groqVisionModel: process.env.GROQ_VISION_MODEL ?? "meta-llama/llama-4-scout-17b-16e-instruct",
+  /** Largest photo the bot downloads and reads. */
+  maxImageBytes: num("MAX_IMAGE_BYTES", 5_000_000),
   llmProvider: pickProvider(process.env.LLM_PROVIDER, process.env.GROQ_API_KEY, process.env.ANTHROPIC_API_KEY),
   solanaMode: (process.env.SOLANA_MODE === "devnet" ? "devnet" : "simulated") as "devnet" | "simulated",
   solanaRpcUrl: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
