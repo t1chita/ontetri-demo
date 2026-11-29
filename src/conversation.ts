@@ -11,15 +11,51 @@ import { getEurGel } from "./rates/nbg.js";
 import { config } from "./config.js";
 import { ka, statusKa } from "./copy.js";
 import { issuePayLink } from "./payments/service.js";
+import { endHandoff, inHandoff, parseOperatorCommand, startHandoff, wantsBot, wantsHuman } from "./support/handoff.js";
 
 /**
  * The chat brain. The AI (or rule parser) only *understands* the message;
  * this file decides what happens next, so money steps stay predictable.
  */
 export async function handleIncoming(from: string, text: string, profileName?: string) {
+  // A pick from the saved-recipients list arrives as "rcp_<id>"; read it as that person's name.
+  if (text.startsWith("rcp_")) {
+    const r = store.recipients.get(text);
+    if (r && r.ownerPhone === from) text = r.name;
+  }
   bus.record("in", { to: from, text });
+  const op = config.whatsapp.operatorPhone;
+  if (op && from === op) return handleOperator(text);
   const user = store.user(from);
   if (profileName && !user.name) user.name = profileName;
+
+  // Hand-off to a real person: while it lasts the bot stays quiet and forwards everything to the operator.
+  if (inHandoff(user)) {
+    if (wantsBot(text)) {
+      endHandoff(user);
+      resetDraft(user);
+      await reply(user, { text: ka.backToBot });
+      if (op) await bus.send({ to: op, text: ka.opEnded(from) });
+    } else if (op) {
+      user.history.push({ role: "user", text });
+      await bus.send({ to: op, text: ka.opForward(from, user.name, text) });
+    }
+    store.save();
+    return;
+  }
+  if (wantsHuman(text)) {
+    if (!op) {
+      await reply(user, { text: ka.operatorUnavailable });
+    } else {
+      const recent = user.history.slice(-4).filter((h) => h.role === "user").map((h) => h.text);
+      startHandoff(user);
+      user.history.push({ role: "user", text });
+      await reply(user, { text: ka.operator });
+      await bus.send({ to: op, text: ka.opNewChat(from, user.name, recent) });
+    }
+    store.save();
+    return;
+  }
   // An unconfirmed draft expires after 30 minutes of silence, so an old half-finished transfer never resurfaces.
   const now = Date.now();
   if (user.step !== "idle" && user.lastSeenAt && now - Date.parse(user.lastSeenAt) > DRAFT_TTL_MS) resetDraft(user);
@@ -42,6 +78,26 @@ export async function handleIncoming(from: string, text: string, profileName?: s
   store.save();
 }
 
+/** Messages from the operator's own WhatsApp: "+995… text" answers a customer, "/end +995…" hands the chat back. */
+async function handleOperator(text: string) {
+  const op = config.whatsapp.operatorPhone;
+  const cmd = parseOperatorCommand(text);
+  if (!cmd) return bus.send({ to: op, text: ka.opUsage });
+  const customer = store.user(cmd.to);
+  if (cmd.kind === "end") {
+    endHandoff(customer);
+    resetDraft(customer);
+    store.save();
+    await reply(customer, { text: ka.operatorEnded });
+    return bus.send({ to: op, text: ka.opEnded(cmd.to) });
+  }
+  const waiting = inHandoff(customer);
+  if (waiting) startHandoff(customer); // each operator answer keeps the chat with the person a while longer
+  await reply(customer, { text: ka.operatorPrefix + cmd.text });
+  store.save();
+  return bus.send({ to: op, text: waiting ? ka.opSent(cmd.to) : ka.opNotInHandoff(cmd.to) });
+}
+
 const DRAFT_TTL_MS = 30 * 60_000;
 const RESTART_WORDS = ["თავიდან", "ახალი", "ახლიდან", "restart", "/start", "start", "tavidan", "axali"];
 
@@ -49,6 +105,9 @@ function resetDraft(user: User) {
   user.draft = {};
   user.step = "idle";
 }
+
+/** "+995599123456" → "+995 ••• 456" for list descriptions. */
+const maskPhone = (p: string) => (p.length > 7 ? `${p.slice(0, 4)} ••• ${p.slice(-3)}` : p);
 
 const inLimits = (cents: number) => cents <= config.maxTransferEur * 100 && cents >= config.minTransferEur * 100;
 
@@ -116,10 +175,8 @@ async function handleSender(user: User, intent: Intent) {
   }
 
   switch (intent.intent) {
-    case "help": {
-      const wantsHuman = user.history.at(-1)?.text.match(/ოპერატორ|operator|human|ადამიან/i);
-      return reply(user, { text: wantsHuman ? ka.operator : ka.help });
-    }
+    case "help":
+      return reply(user, { text: ka.help });
     case "cancel":
       user.draft = {};
       user.step = "idle";
@@ -242,10 +299,18 @@ async function advance(user: User) {
   }
   if (!d.recipientId && !d.newRecipientName) {
     user.step = "need_recipient";
-    const known = store.recipientsOf(user.phone).slice(0, 3);
+    const known = store.recipientsOf(user.phone).slice(0, 10);
+    if (!known.length) return reply(user, { text: ka.askRecipient });
     return reply(user, {
-      text: ka.askRecipient,
-      buttons: known.length ? known.map((r) => ({ id: r.name, title: r.name })) : undefined,
+      text: ka.askRecipientPick,
+      list: {
+        button: ka.pickRecipientButton,
+        rows: known.map((r) => ({
+          id: r.id,
+          title: r.name,
+          description: [maskPhone(r.phone), r.payout ? `${r.payout.bank} ${r.payout.masked}` : "ბარათი ჯერ არ დაუმატებია"].join(" · "),
+        })),
+      },
     });
   }
   if (!d.recipientId && d.newRecipientName) {
@@ -256,12 +321,16 @@ async function advance(user: User) {
   const recipient = store.recipients.get(d.recipientId!)!;
   if (!d.payoutCurrency) {
     user.step = "need_payout_currency";
+    const today = await getEurGel();
     return reply(user, {
       text: ka.askCurrency(recipient.name),
-      buttons: [
-        { id: "btn_gel", title: "ლარი ₾" },
-        { id: "btn_eur", title: "ევრო €" },
-      ],
+      list: {
+        button: ka.pickCurrencyButton,
+        rows: [
+          { id: "btn_gel", title: "ლარი ₾", description: `1 € = ${today.eurGel.toFixed(4)} ₾ · ეროვნული ბანკის კურსი` },
+          { id: "btn_eur", title: "ევრო €", description: "ევროში, კონვერტაციის გარეშე" },
+        ],
+      },
     });
   }
   const rate = await getEurGel();

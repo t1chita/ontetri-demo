@@ -140,7 +140,17 @@ export async function tryPayout(order: Order, delay = config.pipelineDelayMs) {
     text: ka.paidOutRecipient(amount, senderName(order), recipient.payout.masked),
     buttons: [{ id: "btn_received", title: "მივიღე" }],
   });
-  await bus.send({ to: order.senderPhone, text: ka.paidOutSender(recipient.name, amount, recipient.payout.masked) });
+  await bus.send({
+    to: order.senderPhone,
+    text: ka.receipt({
+      name: recipient.name,
+      masked: recipient.payout.masked,
+      q,
+      cardExtraCents: order.cardExtraCents,
+      at: new Date(),
+      ref: order.id.replace(/^ord_/, "").toUpperCase(),
+    }),
+  });
 }
 
 /** Called when a recipient adds their card: pays out any orders that were waiting. */

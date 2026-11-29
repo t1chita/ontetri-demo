@@ -14,11 +14,24 @@ const cardLine = (q: Quote) =>
   config.cardExtraPercent > 0 ? [`• ბარათით: ${formatEur(cardTotalCents(q, config.cardExtraPercent))} (+${config.cardExtraPercent}%)`] : [];
 const ex = (example: string) => `\n_მაგ.: ${example}_`;
 
+/** "29.11.2026, 04:10" in Tbilisi time, the same for every server. */
+export function tbilisiTime(d: Date): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tbilisi", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.day}.${p.month}.${p.year}, ${p.hour}:${p.minute}`;
+}
+
 export const ka = {
   welcome:
     "გამარჯობა! მე OnTetri ვარ — ფულს გაგიგზავნით საქართველოში, რიგის გარეშე.\nმომწერეთ, რამდენს და ვის უგზავნით." +
     ex("300 ევრო გოჩა ბაინდურაძეს"),
   askAmount: "რამდენის გაგზავნა გსურთ?" + ex("300 ევრო ან 900 ლარი"),
+  askRecipientPick: "ვის უგზავნით? აირჩიეთ სიიდან ან მომწერეთ ახალი მიმღების სახელი და გვარი.",
+  pickRecipientButton: "მიმღების არჩევა",
+  pickCurrencyButton: "ვალუტის არჩევა",
   askRecipient: "ვის უგზავნით? მომწერეთ მიმღების სახელი და გვარი." + ex("გოჩა ბაინდურაძე"),
   askRecipientPhone: (name: string, amount?: string) => {
     // Full name in the first sentence, first name after it. Without an amount line, the question is the first mention.
@@ -73,6 +86,32 @@ export const ka = {
   paidSender: "✓ გადახდა მიღებულია. ფული გზაშია — წუთებში ჩაირიცხება.",
   waitingForDetailsSender: (name: string) =>
     `ფული მზად არის. ველოდებით, რომ ${first(name)} ბარათს დაამატებს — შევახსენეთ.`,
+  /** Receipt-style message to the sender when the money reaches the recipient. */
+  receipt: (r: {
+    name: string;
+    masked: string;
+    q: Quote;
+    cardExtraCents?: number;
+    at: Date;
+    ref: string;
+  }) => {
+    const paid = r.q.totalCents + (r.cardExtraCents ?? 0);
+    return [
+      "🧾 *ქვითარი — ფული ჩაირიცხა*",
+      "",
+      `${dat(first(r.name))} ჩაერიცხა *${formatAmount(r.q.payoutCents, r.q.payoutCurrency)}*`,
+      `ანგარიში: ${r.masked}`,
+      "",
+      `გაგზავნილი: ${formatEur(r.q.amountCents)}`,
+      ...(r.q.payoutCurrency === "GEL" && r.q.rate ? [`კურსი: 1 € = ${r.q.rate.toFixed(4)} ₾`] : []),
+      `საკომისიო: ${formatEur(r.q.feeCents)}`,
+      ...(r.cardExtraCents ? [`ბარათის საკომისიო: ${formatEur(r.cardExtraCents)}`] : []),
+      `სულ გადახდილი: *${formatEur(paid)}*`,
+      "",
+      `დრო: ${tbilisiTime(r.at)}`,
+      `ნომერი: ${r.ref}`,
+    ].join("\n");
+  },
   paidOutSender: (name: string, amount: string, masked: string) =>
     `${dat(first(name))} ჩაერიცხა ${amount} (${masked}). ველოდებით დადასტურებას.`,
   confirmedSender: (name: string) =>
@@ -90,7 +129,20 @@ export const ka = {
     "OnTetri: ფულს აგზავნით WhatsApp-იდან, იხდით ბარათით დაცულ გვერდზე, ოჯახს კი თანხა წუთებში ერიცხება ბარათზე.\n" +
     `საკომისიო: ${config.feePercent}% (მინ. ${formatEur(Math.round(config.feeMinEur * 100))}) საბანკო გადარიცხვით${config.cardExtraPercent > 0 ? `, ბარათით +${config.cardExtraPercent}%` : ""}. კურსი: ეროვნული ბანკის, დანამატის გარეშე.\n` +
     "ადამიანთან საუბარი გსურთ? დაწერეთ „ოპერატორი“.",
-  operator: "ოპერატორს შევატყობინე — მალე მოგწერთ ქართულად.",
+  operator: "ოპერატორს შევატყობინე — მალე მოგწერთ ქართულად. 👤\nსანამ ის გიპასუხებთ, ბოტი აღარ ჩაერევა.\nბოტთან დასაბრუნებლად დაწერეთ „ბოტი“.",
+  operatorUnavailable: "ამ წუთას ოპერატორი ვერ უპასუხებს 🙏 მომწერეთ, რა გაინტერესებთ, და ბოტი დაგეხმარებათ.",
+  backToBot: "კარგი, ისევ ბოტი ვარ 🤖 მომწერეთ, რამდენს და ვის უგზავნით." + ex("300 ევრო ანას"),
+  operatorPrefix: "👤 ოპერატორი: ",
+  operatorEnded: "ოპერატორმა საუბარი დაასრულა. ისევ ბოტი ვარ 🤖 — მომწერეთ, თუ რამე დაგჭირდებათ.",
+  /** To the operator's own WhatsApp. */
+  opNewChat: (phone: string, name: string | undefined, lines: string[]) =>
+    [`🔔 ახალი საუბარი: ${name ? `${name} ` : ""}${phone}`, ...(lines.length ? ["ბოლო შეტყობინებები:", ...lines.map((l) => `› ${l}`)] : []), "", `პასუხი: დაიწყეთ ნომრით — „${phone} გამარჯობა…“`, `დასრულება: „/end ${phone}“`].join("\n"),
+  opForward: (phone: string, name: string | undefined, text: string) => `💬 ${name ? `${name} ` : ""}${phone}:\n${text}`,
+  opUsage: "კლიენტს რომ უპასუხოთ, დაიწყეთ მისი ნომრით: „+995599123456 გამარჯობა…“\nდასრულება: „/end +995599123456“",
+  opSent: (phone: string) => `✓ გაეგზავნა ${phone}`,
+  opEnded: (phone: string) => `✓ ${phone} — საუბარი დასრულდა, ბოტი გააგრძელებს.`,
+  opNotInHandoff: (phone: string) => `${phone} ამ წუთას ოპერატორს არ ელოდება — შეტყობინება მაინც გაიგზავნა.`,
+
   notUnderstood: "ვერ გავიგე. მომწერეთ, რამდენს და ვის უგზავნით." + ex("300 ევრო გოჩა ბაინდურაძეს"),
   status: (label: string) => `თქვენი ბოლო გადარიცხვა: ${label}`,
   noOrders: "ჯერ გადარიცხვა არ გაქვთ.",

@@ -32,7 +32,7 @@ describe("end-to-end transfer (simulator, rules, simulated Solana)", () => {
     await handleIncoming(NANA, "599 12 34 56");
     // Ana gets an invite to add her own card; Nana is asked about currency.
     expect(lastTo(ANA).link?.url).toMatch(/\/r\/[0-9a-f]+$/);
-    expect(lastTo(NANA).buttons?.map((b) => b.id)).toEqual(["btn_gel", "btn_eur"]);
+    expect(lastTo(NANA).list?.rows.map((r) => r.id)).toEqual(["btn_gel", "btn_eur"]);
 
     await handleIncoming(NANA, "btn_gel");
     const quote = lastTo(NANA);
