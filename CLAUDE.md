@@ -34,7 +34,8 @@ src/
   partners/          simulated Georgian exchange + payout
   channels/          bus (simulator + live events), WhatsApp Cloud API
   rates/nbg.ts       NBG official EUR/GEL rate
-public/              simulator, payment page, recipient page, admin (plain HTML, no build step)
+  support/           operator hand-off, photos (images.ts), voice notes (voice.ts), web inbox (inbox.ts), quality numbers (metrics.ts)
+public/              simulator, payment page, recipient page, admin, operator inbox, chat quality (plain HTML, no build step)
 scripts/solana-setup.ts   creates devnet wallet + test euro token
 tests/               vitest
 website/             Lovable website (TanStack Start + Supabase), excluded from backend tests and Docker. Don't change its design or UX flow

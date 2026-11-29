@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { store } from "./state.js";
 import { bus } from "./channels/bus.js";
-import { handleIncoming } from "./conversation.js";
-import { markReadAndTyping, parseWebhook, reengage } from "./channels/whatsapp.js";
+import { handleIncoming, operatorAction } from "./conversation.js";
+import { fetchWhatsAppMedia, markReadAndTyping, parseWebhook, reengage } from "./channels/whatsapp.js";
 import { checkRate, isFirstDelivery, runInOrder, verifyMetaSignature } from "./channels/webhook-guard.js";
 
 type RawRequest = express.Request & { rawBody?: Buffer };
@@ -33,6 +33,10 @@ import { describeProvider } from "./agent/index.js";
 import { requireAdmin } from "./auth.js";
 import { inHandoff } from "./support/handoff.js";
 import { handleIncomingImage } from "./support/images.js";
+import { handleIncomingVoice } from "./support/voice.js";
+import { chatDetail, isChatImage, listChats } from "./support/inbox.js";
+import { quality } from "./support/metrics.js";
+import { failureCategory, notifyPaymentFailed, simulatedFailure } from "./payments/failures.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, "..", "public");
@@ -47,6 +51,12 @@ app.post("/webhooks/stripe", express.raw({ type: "application/json" }), async (r
     if (event.type === "payment_intent.succeeded") {
       const pi = event.data.object as { id: string };
       await stripePay.settleIntent(pi.id); // re-reads the intent from Stripe; never trusts the event body alone
+    }
+    if (event.type === "payment_intent.payment_failed") {
+      // Tell the sender why in WhatsApp, with a link to try again. Also re-read from Stripe; the order itself is untouched.
+      const pi = event.data.object as { id: string };
+      const failed = await stripePay.failedIntent(pi.id);
+      if (failed) await notifyPaymentFailed(failed.order, failureCategory(failed.error));
     }
     res.json({ received: true });
   } catch (err) {
@@ -70,12 +80,14 @@ app.get("/healthz", (_req, res) => res.json({ ok: true }));
 
 // The simulator and the admin screen show every chat and order, so on a public host they sit behind ADMIN_PASSWORD.
 // Payment (/pay), recipient (/r), privacy and the webhooks stay public: real users and Meta/Stripe need them.
-app.use(["/simulator", "/admin", "/api/sim", "/api/admin", "/api/events"], requireAdmin);
+app.use(["/simulator", "/admin", "/inbox", "/quality", "/api/sim", "/api/admin", "/api/inbox", "/api/events"], requireAdmin);
 
 // ---------- Pages ----------
 app.get("/", requireAdmin, (_req, res) => res.redirect("/simulator"));
 app.get("/simulator", (_req, res) => res.sendFile(path.join(publicDir, "simulator.html")));
 app.get("/admin", (_req, res) => res.sendFile(path.join(publicDir, "admin.html")));
+app.get("/inbox", (_req, res) => res.sendFile(path.join(publicDir, "inbox.html")));
+app.get("/quality", (_req, res) => res.sendFile(path.join(publicDir, "quality.html")));
 app.get("/privacy", (_req, res) => res.sendFile(path.join(publicDir, "privacy.html")));
 app.get("/privacy.html", (_req, res) => res.sendFile(path.join(publicDir, "privacy.html")));
 app.get("/pay/:token", (_req, res) => res.sendFile(path.join(publicDir, "pay.html")));
@@ -202,6 +214,19 @@ const payRoute =
     }
   };
 
+/** Simulated card form: a declined test card also gets the WhatsApp notice, like a real Stripe failure. */
+const withFailureNotice =
+  <T>(fn: (order: Order, req: express.Request) => T) =>
+  (order: Order, req: express.Request): T => {
+    try {
+      return fn(order, req);
+    } catch (err) {
+      const category = err instanceof PayError && err.status === 402 ? simulatedFailure(err.message) : null;
+      if (category) notifyPaymentFailed(order, category).catch((e) => console.error("payment-failure notice failed:", e));
+      throw err;
+    }
+  };
+
 app.get("/api/pay/:token", payRoute(() => null));
 app.post("/api/pay/:token/kyc", payRoute((o, req) => verifyKyc(o, req.body?.fullName, req.body?.hasPhoto)));
 app.post("/api/pay/:token/requote", payRoute(async (o) => ({ refreshed: await requote(o) })));
@@ -212,12 +237,17 @@ app.post(
 // Simulated mode only: card fields on our page, test cards, 3-D Secure with code 123456.
 app.post(
   "/api/pay/:token/card",
-  payRoute((o, req) => {
-    if (config.stripe.enabled) throw new PayError(400, "ბარათით გადახდა Stripe-ის ფორმით ხდება.");
-    return payWithTestCard(o, req.body ?? {});
-  }),
+  payRoute(
+    withFailureNotice((o, req) => {
+      if (config.stripe.enabled) throw new PayError(400, "ბარათით გადახდა Stripe-ის ფორმით ხდება.");
+      return payWithTestCard(o, req.body ?? {});
+    }),
+  ),
 );
-app.post("/api/pay/:token/3ds", payRoute((o, req) => confirmTest3ds(o, String(req.body?.challengeId ?? ""), String(req.body?.code ?? ""))));
+app.post(
+  "/api/pay/:token/3ds",
+  payRoute(withFailureNotice((o, req) => confirmTest3ds(o, String(req.body?.challengeId ?? ""), String(req.body?.code ?? "")))),
+);
 // Stripe mode: client secret for the Payment Element, and a server-side check after the page returns.
 app.post(
   "/api/pay/:token/intent",
@@ -338,6 +368,59 @@ app.post("/api/admin/reset", (_req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Conversation quality ----------
+app.get("/api/admin/quality", (req, res) => {
+  res.json(quality.report(Number(req.query.days ?? 7), store));
+});
+
+// ---------- Operator inbox ----------
+app.get("/api/inbox/chats", (_req, res) => res.json({ chats: listChats(), operatorPhone: config.whatsapp.operatorPhone || null }));
+
+const inboxPhone = (req: express.Request) => {
+  const raw = String(req.params.phone ?? "");
+  return /^(\+\d{8,15}|sim:[\w+.-]{1,40})$/.test(raw) ? raw : null;
+};
+
+app.get("/api/inbox/chats/:phone", (req, res) => {
+  const phone = inboxPhone(req);
+  const chat = phone ? chatDetail(phone) : null;
+  if (!chat) return res.status(404).json({ error: "Chat not found" });
+  res.json(chat);
+});
+
+/** reply: answer the customer (pauses the bot); join: take the chat over; end: hand it back to the bot. */
+app.post("/api/inbox/chats/:phone/:action", async (req, res) => {
+  const phone = inboxPhone(req);
+  const action = String(req.params.action);
+  if (!phone || !["reply", "join", "end"].includes(action)) return res.status(404).json({ error: "Chat not found" });
+  const text = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, 2000) : "";
+  if (action === "reply" && !text) return res.status(400).json({ error: "Write a message first" });
+  try {
+    // Same per-person queue as the customer's own messages, so a reply and an incoming message can't race.
+    const result = await runInOrder(phone, () =>
+      operatorAction(action === "reply" ? { kind: "reply", to: phone, text } : { kind: action as "join" | "end", to: phone }, "inbox"),
+    );
+    if (!result.ok) return res.status(404).json({ error: "This number has not written to the bot yet" });
+    res.json({ ok: true, delivered: result.delivered !== false, chat: chatDetail(phone) });
+  } catch (err) {
+    console.error("inbox action failed:", err);
+    res.status(500).json({ error: "Could not send. Try again." });
+  }
+});
+
+/** A customer's photo, fetched from WhatsApp on demand and never stored. Only photos that appear in a chat. */
+app.get("/api/inbox/media/:id", async (req, res) => {
+  const id = String(req.params.id);
+  if (!config.whatsapp.token || !isChatImage(id)) return res.sendStatus(404);
+  try {
+    const { bytes, mime } = await fetchWhatsAppMedia(id);
+    res.set({ "Content-Type": mime, "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" }).send(bytes);
+  } catch (err) {
+    console.warn("[inbox] photo not available:", (err as Error).message);
+    res.sendStatus(404);
+  }
+});
+
 // ---------- WhatsApp Cloud API webhook ----------
 app.get("/webhooks/whatsapp", (req, res) => {
   if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === config.whatsapp.verifyToken) {
@@ -347,7 +430,7 @@ app.get("/webhooks/whatsapp", (req, res) => {
 });
 
 const WA_TEXT_ONLY =
-  "ჯერჯერობით ტექსტს და ფოტოს ვკითხულობ 🙏 ხმოვანს, ვიდეოს და სტიკერს ვერ ვხედავ.\n\nმომწერეთ, მაგალითად: „300 ევრო ანას“";
+  "ჯერჯერობით ტექსტს, ფოტოს და ხმოვან შეტყობინებას ვიგებ 🙏 ვიდეოს და სტიკერს ვერ ვხედავ.\n\nმომწერეთ, მაგალითად: „300 ევრო ანას“";
 const WA_TOO_FAST = "ძალიან ბევრი შეტყობინება ერთად 🙂 ერთ წუთში ისევ მომწერეთ.";
 
 app.post("/webhooks/whatsapp", (req, res) => {
@@ -397,6 +480,15 @@ app.post("/webhooks/whatsapp", (req, res) => {
         await bus.flushRecipientMessages(m.from);
         await handleIncomingImage(m.from, image, names[m.from]);
       }).catch((e) => console.error("handleIncomingImage failed:", e));
+      continue;
+    }
+    if (m.audio) {
+      const voice = m.audio;
+      // Voice notes are transcribed and then take the same per-person queue as typed messages.
+      runInOrder(m.from, async () => {
+        await bus.flushRecipientMessages(m.from);
+        await handleIncomingVoice(m.from, voice, names[m.from]);
+      }).catch((e) => console.error("handleIncomingVoice failed:", e));
       continue;
     }
     if (!m.readable && !inHandoff(store.user(m.from))) {

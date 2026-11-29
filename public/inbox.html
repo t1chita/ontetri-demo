@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnTetri Operator Inbox</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/static/styles.css">
+<style>
+  html, body { height: 100%; }
+  [hidden] { display: none !important; }
+  body { display: flex; flex-direction: column; }
+  .wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px 1fr; }
+  .list { border-right: 1px solid var(--line); background: var(--white); overflow-y: auto; }
+  .list h2, .pane h2 { font-size: 15px; margin: 0; }
+  .list-head { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .chat-row { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; color: var(--ink); }
+  .chat-row:hover { background: var(--bg); }
+  .chat-row[aria-current="true"] { background: var(--glacier); }
+  .chat-row .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .chat-row b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-row time { font-size: 12px; color: var(--muted); flex: none; }
+  .chat-row .last { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+  .chat-row .tags { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .pane-head { padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--white); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pane-head .who { flex: 1; min-width: 180px; }
+  .pane-head small { color: var(--muted); display: block; font-size: 13px; }
+  .pane-head button { border: 1px solid var(--line); background: var(--white); color: var(--deep); border-radius: 8px; padding: 7px 12px; font-weight: 600; font-size: 13px; }
+  .pane-head button.primary { background: var(--deep); color: var(--white); border-color: var(--deep); }
+  .orders { padding: 8px 18px; background: var(--white); border-bottom: 1px solid var(--line); font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .orders:empty { display: none; }
+  .msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { max-width: min(560px, 82%); padding: 9px 12px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); background: var(--white); align-self: flex-start; }
+  .bubble.out { align-self: flex-end; background: var(--wa-soft); border-color: var(--wa-line); }
+  .bubble.op { background: var(--glacier); border-color: var(--line); }
+  .bubble .who { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 2px; }
+  .bubble time { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; text-align: right; }
+  .bubble img { display: block; max-width: 100%; max-height: 320px; border-radius: 8px; margin-bottom: 6px; background: var(--bg); }
+  .bubble .extra { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .notice { margin: 0 18px 10px; padding: 9px 12px; border-radius: 10px; font-size: 13px; background: var(--soon-bg); color: var(--soon-ink); border: 1px solid var(--soon-line); }
+  .notice.bad { background: #fbe3e0; color: var(--bad); border-color: #f3c2bc; }
+  .composer { display: flex; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--white); }
+  .composer textarea { flex: 1; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: none; height: 46px; max-height: 140px; }
+  .composer button { background: var(--deep); color: var(--white); border: 0; border-radius: 10px; padding: 0 18px; font-weight: 600; }
+  .composer button:disabled { opacity: .5; cursor: default; }
+  .empty { color: var(--muted); padding: 24px 18px; }
+  .back { display: none; }
+  @media (max-width: 760px) {
+    .wrap { grid-template-columns: 1fr; }
+    .wrap.open .list { display: none; }
+    .wrap:not(.open) .pane { display: none; }
+    .back { display: inline-block; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">On<span>Tetri</span> · operator inbox</div>
+  <div class="spacer"></div>
+  <a href="/quality">Chat quality</a>
+  <a href="/admin">Behind the scenes</a>
+</div>
+<div class="wrap" id="wrap">
+  <nav class="list" aria-label="Chats">
+    <div class="list-head"><h2>Chats</h2><span class="pill" id="waiting-count" hidden></span></div>
+    <div id="chats"><p class="empty">No chats yet.</p></div>
+  </nav>
+  <section class="pane" aria-live="polite">
+    <div id="blank" class="empty">Pick a chat on the left. Chats where a customer is waiting for a person come first.</div>
+    <div class="pane-head" id="head" hidden>
+      <button type="button" class="back" id="back">Back</button>
+      <div class="who"><h2 id="who"></h2><small id="sub"></small></div>
+      <span class="pill" id="mode"></span>
+      <button type="button" id="join">Take over</button>
+      <button type="button" id="end">Give back to bot</button>
+    </div>
+    <div class="orders" id="orders"></div>
+    <div class="msgs" id="msgs" hidden></div>
+    <div class="notice" id="notice" hidden></div>
+    <form class="composer" id="composer" hidden>
+      <textarea id="text" placeholder="Reply to the customer (the bot pauses while you chat)" aria-label="Reply to the customer" maxlength="2000"></textarea>
+      <button id="send">Send</button>
+    </form>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const clock = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+const stamp = iso => { if (!iso) return ""; const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? clock(iso) : d.toLocaleDateString([], { day: "2-digit", month: "short" }) + " " + clock(iso); };
+const url = (phone, tail = "") => "/api/inbox/chats/" + encodeURIComponent(phone) + tail;
+const OPERATOR_PREFIX = "👤 ოპერატორი: ";
+let current = null, chats = [];
+
+async function loadChats() {
+  const data = await (await fetch("/api/inbox/chats")).json();
+  chats = data.chats;
+  const box = $("chats");
+  box.replaceChildren();
+  if (!chats.length) box.append(el("p", "empty", "No chats yet."));
+  for (const c of chats) {
+    const row = el("button", "chat-row");
+    row.type = "button";
+    if (c.phone === current) row.setAttribute("aria-current", "true");
+    const top = el("div", "top");
+    top.append(el("b", "", c.name ? c.name + " · " + c.phone : c.phone), el("time", "", stamp(c.lastAt)));
+    row.append(top, el("div", "last", (c.lastDirection === "out" ? "→ " : "") + (c.lastText || "")));
+    const tags = el("div", "tags");
+    if (c.waiting) tags.append(el("span", "pill bad", "Waiting for a person"));
+    else if (c.handoff) tags.append(el("span", "pill warn", "With operator"));
+    if (!c.canReply) tags.append(el("span", "pill", "24h window closed"));
+    if (tags.children.length) row.append(tags);
+    row.addEventListener("click", () => open(c.phone));
+    box.append(row);
+  }
+  const waiting = chats.filter(c => c.waiting).length;
+  $("waiting-count").hidden = !waiting;
+  $("waiting-count").className = "pill bad";
+  $("waiting-count").textContent = waiting + " waiting";
+  document.title = (waiting ? "(" + waiting + ") " : "") + "OnTetri Operator Inbox";
+}
+
+function bubble(line) {
+  const out = line.direction === "out";
+  const fromOp = out && line.text.startsWith(OPERATOR_PREFIX);
+  const b = el("div", "bubble" + (out ? " out" : "") + (fromOp ? " op" : ""));
+  b.append(el("div", "who", out ? (fromOp ? "Operator" : "Bot") : "Customer"));
+  if (line.image) {
+    const img = el("img");
+    img.alt = "Photo from the customer";
+    img.loading = "lazy";
+    img.src = "/api/inbox/media/" + encodeURIComponent(line.image);
+    img.addEventListener("error", () => img.replaceWith(el("div", "extra", "Photo is no longer available from WhatsApp.")));
+    b.append(img);
+  }
+  b.append(document.createTextNode(fromOp ? line.text.slice(OPERATOR_PREFIX.length) : line.text));
+  if (line.buttons) b.append(el("div", "extra", "Buttons: " + line.buttons.join(" · ")));
+  if (line.link) b.append(el("div", "extra", "Link: " + line.link.label));
+  b.append(el("time", "", stamp(line.at)));
+  return b;
+}
+
+function show(chat) {
+  $("blank").hidden = true;
+  for (const id of ["head", "msgs", "composer"]) $(id).hidden = false;
+  $("who").textContent = chat.name || chat.phone;
+  $("sub").textContent = chat.name ? chat.phone : "";
+  $("mode").textContent = chat.waiting ? "Waiting for a person" : chat.handoff ? "With operator" : "Bot is answering";
+  $("mode").className = "pill " + (chat.waiting ? "bad" : chat.handoff ? "warn" : "ok");
+  $("join").hidden = chat.handoff;
+  $("end").hidden = !chat.handoff;
+  const orders = $("orders");
+  orders.replaceChildren();
+  for (const o of chat.orders) orders.append(el("span", "", "€" + (o.totalCents / 100).toFixed(2) + (o.recipient ? " → " + o.recipient : "") + " · " + o.statusKa));
+  const msgs = $("msgs");
+  const atBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
+  msgs.replaceChildren(...chat.lines.map(bubble));
+  if (!chat.lines.length) msgs.append(el("p", "empty", "No messages kept for this chat."));
+  if (atBottom || show.fresh) msgs.scrollTop = msgs.scrollHeight;
+  show.fresh = false;
+  if (!chat.canReply) note("This customer last wrote more than 24 hours ago. WhatsApp will not deliver a reply until they write again.");
+  else if ($("notice").dataset.kind !== "error") $("notice").hidden = true;
+}
+
+function note(text, bad) {
+  const n = $("notice");
+  n.textContent = text;
+  n.className = "notice" + (bad ? " bad" : "");
+  n.dataset.kind = bad ? "error" : "info";
+  n.hidden = false;
+}
+
+async function open(phone) {
+  current = phone;
+  show.fresh = true;
+  $("notice").hidden = true;
+  $("notice").dataset.kind = "";
+  $("wrap").classList.add("open");
+  await refresh();
+  loadChats();
+  $("text").focus();
+}
+
+async function refresh() {
+  if (!current) return;
+  const res = await fetch(url(current));
+  if (res.ok) show(await res.json());
+}
+
+async function act(action, text) {
+  const res = await fetch(url(current, "/" + action), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { note(data.error || "Could not send. Try again.", true); return false; }
+  $("notice").dataset.kind = "";
+  show.fresh = true;
+  show(data.chat);
+  if (!data.delivered) note("WhatsApp did not deliver this message. The customer has to write first (24-hour rule).", true);
+  loadChats();
+  return data.delivered;
+}
+
+$("composer").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || !current) return;
+  $("send").disabled = true;
+  try { if (await act("reply", text)) $("text").value = ""; } finally { $("send").disabled = false; }
+});
+$("text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); } });
+$("join").addEventListener("click", () => act("join"));
+$("end").addEventListener("click", () => act("end"));
+$("back").addEventListener("click", () => { $("wrap").classList.remove("open"); });
+
+const es = new EventSource("/api/events");
+let timer;
+const soon = () => { clearTimeout(timer); timer = setTimeout(() => { loadChats(); refresh(); }, 250); };
+es.addEventListener("chat", soon);
+es.addEventListener("order", soon);
+es.addEventListener("reset", () => { current = null; location.reload(); });
+loadChats();
+</script>
+</body>
+</html>

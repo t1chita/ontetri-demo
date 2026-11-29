@@ -23,6 +23,7 @@ export function buildPayload(msg: OutMessage) {
   if (msg.image) {
     return { messaging_product: "whatsapp", to, type: "image", image: { id: msg.image.mediaId, caption: msg.text.slice(0, 1024) } };
   }
+  if (msg.audio) return { messaging_product: "whatsapp", to, type: "audio", audio: { id: msg.audio.mediaId } };
   if (msg.list?.rows.length) {
     const body = msg.link ? `${msg.text}\n\n${msg.link.label}: ${msg.link.url}` : msg.text;
     return {
@@ -120,10 +121,12 @@ export interface IncomingWhatsApp {
   from: string;
   text: string;
   id?: string;
-  /** False for photos, voice notes, stickers, locations…: the bot can only read text and button taps. */
+  /** False for photos, voice notes, stickers, locations…: only text and button taps go straight to the text parser. */
   readable: boolean;
   /** A photo: read by the vision model instead of the text parser. */
   image?: { mediaId: string; mime?: string; caption?: string };
+  /** A voice note or audio file: transcribed first, then handled like a typed message. */
+  audio?: { mediaId: string; mime?: string };
 }
 
 export function parseWebhook(body: any): IncomingWhatsApp[] {
@@ -151,6 +154,8 @@ export function parseWebhook(body: any): IncomingWhatsApp[] {
               ...(typeof m.image.caption === "string" && m.image.caption.trim() ? { caption: m.image.caption.trim() } : {}),
             },
           });
+        else if (m.type === "audio" && typeof m.audio?.id === "string")
+          out.push({ from, text: "[audio]", id, readable: false, audio: { mediaId: m.audio.id, ...(typeof m.audio.mime_type === "string" ? { mime: m.audio.mime_type } : {}) } });
         else out.push({ from, text: `[${m.type}]`, id, readable: false });
       }
     }
@@ -174,22 +179,27 @@ export async function markReadAndTyping(messageId: string, fetchImpl: typeof fet
 }
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+/** WhatsApp voice notes are audio/ogg (Opus); the others are formats the transcriber also accepts. */
+const AUDIO_TYPES = ["audio/ogg", "audio/opus", "audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/wav", "audio/webm"];
 
 /**
- * Downloads a customer photo from WhatsApp (two steps: media id -> short-lived URL -> bytes).
+ * Downloads a customer photo or voice note from WhatsApp (two steps: media id -> short-lived URL -> bytes).
  * The bytes are only held in memory for reading; they are never written to disk.
  */
-export async function fetchWhatsAppMedia(mediaId: string, fetchImpl: typeof fetch = fetch): Promise<{ bytes: Buffer; mime: string }> {
+export async function fetchWhatsAppMedia(mediaId: string, fetchImpl: typeof fetch = fetch, kind: "image" | "audio" = "image"): Promise<{ bytes: Buffer; mime: string }> {
+  const allowed = kind === "audio" ? AUDIO_TYPES : IMAGE_TYPES;
+  const maxBytes = kind === "audio" ? config.maxAudioBytes : config.maxImageBytes;
+  const what = kind === "audio" ? "Audio" : "Image";
   const headers = { Authorization: `Bearer ${config.whatsapp.token}` };
   const meta = await fetchImpl(`${GRAPH}/${encodeURIComponent(mediaId)}`, { headers, signal: AbortSignal.timeout(10_000) });
   if (!meta.ok) throw new Error(`WhatsApp media lookup ${meta.status}`);
   const info = (await meta.json()) as { url?: string; mime_type?: string; file_size?: number };
   const mime = String(info.mime_type ?? "").split(";")[0]!.trim().toLowerCase();
-  if (!info.url || !IMAGE_TYPES.includes(mime)) throw new Error(`Unsupported media type ${mime || "unknown"}`);
-  if (Number(info.file_size) > config.maxImageBytes) throw new Error("Image too large");
+  if (!info.url || !allowed.includes(mime)) throw new Error(`Unsupported media type ${mime || "unknown"}`);
+  if (Number(info.file_size) > maxBytes) throw new Error(`${what} too large`);
   const file = await fetchImpl(info.url, { headers, signal: AbortSignal.timeout(15_000) });
   if (!file.ok) throw new Error(`WhatsApp media download ${file.status}`);
   const bytes = Buffer.from(await file.arrayBuffer());
-  if (!bytes.length || bytes.length > config.maxImageBytes) throw new Error("Image empty or too large");
+  if (!bytes.length || bytes.length > maxBytes) throw new Error(`${what} empty or too large`);
   return { bytes, mime };
 }

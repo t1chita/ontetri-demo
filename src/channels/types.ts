@@ -14,6 +14,10 @@ export interface OutMessage {
   list?: ListMenu;
   /** A customer photo passed on to the operator by its WhatsApp media id; `text` becomes the caption. */
   image?: { mediaId: string };
+  /** A customer voice note passed on to the operator by its WhatsApp media id (WhatsApp audio has no caption). */
+  audio?: { mediaId: string };
+  /** Sent to (or typed by) the operator's own WhatsApp about a customer's chat: kept out of that number's own chat in the inbox. */
+  operatorNotice?: boolean;
 }
 
 export interface ListRow {

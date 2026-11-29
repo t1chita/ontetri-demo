@@ -194,6 +194,22 @@ export const ka = {
   sumOther: "ფოტო (არც შეცდომა, არც ქვითარი, არც მიმღების მონაცემები).",
   sumCaption: (caption: string) => `\nწარწერა: ${caption}`,
 
+  // ---------- Voice notes ----------
+  voiceHeard: (heard: string) => `ხმოვანში ასე გავიგე: „${heard}“`,
+  voiceUnclear: "ხმოვანი შეტყობინება მკაფიოდ ვერ გავიგე. გთხოვთ, მომწერეთ ტექსტით." + ex("300 ევრო ანას"),
+  voiceUnavailable: (canHuman: boolean) => `ხმოვანი შეტყობინების მოსმენა ამ წუთას ვერ ხერხდება. გთხოვთ, მომწერეთ ტექსტით${canHuman ? " ან დაწერეთ „ოპერატორი“" : ""}.`,
+  /** A price is never confirmed by voice: a misheard "yes" must not start a payment. */
+  voiceConfirmTap: "უსაფრთხოებისთვის გადარიცხვას ხმოვანი შეტყობინებით ვერ დავადასტურებ. გადაამოწმეთ ფასი და დააჭირეთ „დადასტურება“.",
+  voiceLine: (heard: string | null) => (heard ? `[ხმოვანი] ${heard}` : "[ხმოვანი — ვერ გაიშიფრა]"),
+  /** To the operator's own WhatsApp; the recording follows as a separate message. */
+  opVoice: (phone: string, name: string | undefined, heard: string | null) =>
+    `${name ? `${name} ` : ""}${phone} (ხმოვანი):\n${heard ?? "ტექსტად ვერ გაიშიფრა — მოუსმინეთ ჩანაწერს."}`,
+
+  // ---------- Payment failed (told by the payment provider, not a screenshot) ----------
+  paymentFailed: (explain: string, next: string, canHuman: boolean) =>
+    [`გადახდა ვერ შესრულდა. ${explain}`, next, "", `ხელახლა სცადეთ ამ ბმულით.${canHuman ? " დახმარებისთვის დაწერეთ „ოპერატორი“." : ""}`].join("\n"),
+  paymentFailedUnknown: ["მიზეზი ბანკმა არ დააზუსტა.", "სცადეთ სხვა ბარათით ან საბანკო გადარიცხვით."] as [string, string],
+
   notUnderstood: "ვერ გავიგე. მომწერეთ, რამდენს და ვის უგზავნით." + ex("300 ევრო გოჩა ბაინდურაძეს"),
   status: (label: string) => `თქვენი ბოლო გადარიცხვა: ${label}`,
   noOrders: "ჯერ გადარიცხვა არ გაქვთ.",

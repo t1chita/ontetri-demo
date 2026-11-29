@@ -186,6 +186,19 @@ export async function settleIntent(paymentIntentId: string): Promise<{ paid: boo
   return { paid: true, order };
 }
 
+/**
+ * Stripe says a payment attempt failed. Like settleIntent, this re-reads the intent from Stripe and only
+ * answers for the order's own current intent that is still waiting for a working payment method.
+ */
+export async function failedIntent(paymentIntentId: string): Promise<{ order: Order; error: { code?: string | null; decline_code?: string | null } } | null> {
+  const pi = await stripe().paymentIntents.retrieve(paymentIntentId);
+  const order = store.orders.get(String(pi.metadata?.orderId ?? ""));
+  if (!order || order.status !== "awaiting_payment") return null;
+  if (![order.stripePaymentIntentId, order.stripeBankIntentId].includes(pi.id)) return null;
+  if (pi.status !== "requires_payment_method" || !pi.last_payment_error) return null;
+  return { order, error: { code: pi.last_payment_error.code, decline_code: pi.last_payment_error.decline_code } };
+}
+
 /** Verifies and parses a webhook. Without STRIPE_WEBHOOK_SECRET the event id is re-fetched from Stripe instead. */
 export async function parseWebhook(raw: Buffer, signature: string | undefined): Promise<Stripe.Event> {
   if (config.stripe.webhookSecret) {
