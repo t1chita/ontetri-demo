@@ -9,6 +9,7 @@ import { Order } from "../domain/order.js";
 import { User } from "../domain/store.js";
 import { luhnOk } from "../payments/service.js";
 import { inHandoff } from "./handoff.js";
+import { quality } from "./metrics.js";
 
 /**
  * Photos from customers. The vision model only says what is visible; everything the customer reads comes from
@@ -87,8 +88,8 @@ export function recentImage(user: User, now = Date.now()) {
 }
 
 export async function handleIncomingImage(from: string, image: IncomingImage, profileName?: string, deps: ImageDeps = {}) {
-  bus.record("in", { to: from, text: "[ფოტო]" });
   const user = store.user(from);
+  quality.person(from);
   if (profileName && !user.name) user.name = profileName;
   user.history.push({ role: "user", text: "[ფოტო]" });
   user.pendingImageName = undefined; // a new photo replaces an unanswered question about the previous one
@@ -104,23 +105,27 @@ export async function handleIncomingImage(from: string, image: IncomingImage, pr
   }
   console.log(`[image] ${from}: ${reading ? `${reading.kind}${reading.confident ? "" : " (not confident)"}` : "no reading"}`);
 
-  // A card photo is never passed on, summarized or remembered, whoever is handling the chat.
+  // A card photo is never passed on, summarized or remembered, whoever is handling the chat; the inbox gets no picture either.
   if (reading?.kind === "payment_card") {
+    bus.record("in", { to: from, text: "[ფოტო]" });
+    quality.track("photo:card");
     user.lastImage = undefined;
     await say(user, { text: ka.imageCard });
-    if (op && inHandoff(user)) await bus.send({ to: op, text: ka.opCardWithheld(from) });
+    if (op && inHandoff(user)) await bus.send({ to: op, operatorNotice: true, text: ka.opCardWithheld(from) });
     store.save();
     return;
   }
 
+  bus.record("in", { to: from, text: image.caption ? `[ფოტო] ${scrubCardData(image.caption).slice(0, 300)}` : "[ფოტო]", image: { mediaId: image.mediaId } });
   const result = reading && reading.confident && reading.kind !== "unreadable" ? await interpret(user, reading, canHuman, deps) : null;
+  quality.track(result ? "photo:read" : reading ? "photo:unclear" : "photo:unavailable");
   const summary = result?.summary ?? ka.sumUnread;
   remember(user, image, summary);
 
   // A person is already handling this chat: the bot stays quiet and hands over the photo with what it read.
   if (inHandoff(user)) {
     if (op) {
-      await bus.send({ to: op, text: ka.opImage(from, user.name, user.lastImage!.summary), image: { mediaId: image.mediaId } });
+      await bus.send({ to: op, operatorNotice: true, text: ka.opImage(from, user.name, user.lastImage!.summary), image: { mediaId: image.mediaId } });
       user.lastImage = undefined;
     }
     store.save();

@@ -64,6 +64,12 @@ export const config = {
   groqVisionModel: process.env.GROQ_VISION_MODEL ?? "meta-llama/llama-4-scout-17b-16e-instruct",
   /** Largest photo the bot downloads and reads. */
   maxImageBytes: num("MAX_IMAGE_BYTES", 5_000_000),
+  /** Turns voice notes into text (Groq speech-to-text). Empty disables it: the bot then asks the customer to type. */
+  groqTranscribeModel: process.env.GROQ_TRANSCRIBE_MODEL ?? "whisper-large-v3",
+  /** Language hint for voice notes (ISO code). Empty lets the model detect the language. */
+  transcribeLanguage: process.env.TRANSCRIBE_LANGUAGE ?? "ka",
+  /** Largest voice note the bot downloads and transcribes. */
+  maxAudioBytes: num("MAX_AUDIO_BYTES", 5_000_000),
   llmProvider: pickProvider(process.env.LLM_PROVIDER, process.env.GROQ_API_KEY, process.env.ANTHROPIC_API_KEY),
   solanaMode: (process.env.SOLANA_MODE === "devnet" ? "devnet" : "simulated") as "devnet" | "simulated",
   solanaRpcUrl: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",

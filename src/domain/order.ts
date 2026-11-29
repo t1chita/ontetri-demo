@@ -51,6 +51,8 @@ export interface Order {
   payToken?: string;
   /** The payment link stops working after this time. */
   payLinkExpiresAt?: string;
+  /** When the sender was last told in chat that a payment failed, and how many times; limits repeat notices. */
+  failureNotice?: { at: string; count: number };
   /** Stripe PaymentIntent for the current quote (Stripe mode only). */
   stripePaymentIntentId?: string;
   /** Stripe PaymentIntent for a SEPA bank transfer (virtual IBAN), if the sender chose that. */

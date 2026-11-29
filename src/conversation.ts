@@ -15,30 +15,36 @@ import { ka, statusKa } from "./copy.js";
 import { issuePayLink } from "./payments/service.js";
 import { IMAGE_MEMORY_MS, recentImage } from "./support/images.js";
 import { endHandoff, inHandoff, parseOperatorCommand, startHandoff, wantsBot, wantsHuman } from "./support/handoff.js";
+import { quality } from "./support/metrics.js";
 
 /**
  * The chat brain. The AI (or rule parser) only *understands* the message;
  * this file decides what happens next, so money steps stay predictable.
  */
-export async function handleIncoming(from: string, text: string, profileName?: string) {
+export async function handleIncoming(from: string, text: string, profileName?: string, opts: { voice?: boolean } = {}) {
   // A pick from the saved-recipients list arrives as "rcp_<id>"; read it as that person's name.
   if (text.startsWith("rcp_")) {
     const r = store.recipients.get(text);
     if (r && r.ownerPhone === from) text = r.name;
   }
-  bus.record("in", { to: from, text });
   const op = config.whatsapp.operatorPhone;
-  // A staff number is also a customer. Only explicit commands enter operator mode.
-  const command = op && from === op ? parseOperatorCommand(text) : null;
+  // A staff number is also a customer. Only explicit, typed commands enter operator mode.
+  const typedByOp = Boolean(op) && from === op && !opts.voice;
+  const command = typedByOp ? parseOperatorCommand(text) : null;
+  const badCommand = typedByOp && !command && /^\/(join|take|end|bot|დასრულება)\b/i.test(text);
+  bus.record("in", { to: from, text, ...(command || badCommand ? { operatorNotice: true } : {}) });
   if (command) {
-    if (command.to === from) return bus.send({ to: from, text: ka.opSelf });
-    return runInOrder(command.to, () => handleOperator(command));
+    if (command.to === from) return bus.send({ to: from, operatorNotice: true, text: ka.opSelf });
+    return runInOrder(command.to, () => operatorAction(command));
   }
-  if (op && from === op && /^\/(join|take|end|bot|დასრულება)\b/i.test(text)) {
-    return bus.send({ to: from, text: ka.opUsage });
+  if (badCommand) {
+    return bus.send({ to: from, operatorNotice: true, text: ka.opUsage });
   }
   const user = store.user(from);
   if (profileName && !user.name) user.name = profileName;
+  quality.person(from);
+  // The customer sees what was heard, so a misheard amount or name is caught before the price is shown.
+  if (opts.voice) await bus.send({ to: from, text: ka.voiceHeard(text) });
 
   // Acknowledging money is independent of support mode and any sender draft.
   const recipientIntent = parseWithRules(text, agentContext(user));
@@ -55,26 +61,29 @@ export async function handleIncoming(from: string, text: string, profileName?: s
     if (wantsBot(text)) {
       endHandoff(user);
       await reply(user, { text: ka.backToBot });
-      if (op) await bus.send({ to: op, text: ka.opEnded(from) });
-    } else if (op) {
+      if (op) await bus.send({ to: op, operatorNotice: true, text: ka.opEnded(from) });
+    } else {
       user.history.push({ role: "user", text });
-      await bus.send({ to: op, text: ka.opForward(from, user.name, text) });
+      if (op) await bus.send({ to: op, operatorNotice: true, text: ka.opForward(from, user.name, text) });
     }
     store.save();
     return;
   }
   if (wantsHuman(text)) {
     if (!op) {
+      quality.track("handoff_unavailable");
       await reply(user, { text: ka.operatorUnavailable });
     } else {
+      quality.track("handoff_requested");
+      quality.person(from, "asked");
       const recent = user.history.slice(-4).filter((h) => h.role === "user").map((h) => h.text);
       startHandoff(user);
       user.history.push({ role: "user", text });
       await reply(user, { text: ka.operator });
-      await bus.send({ to: op, text: ka.opNewChat(from, user.name, recent) });
+      await bus.send({ to: op, operatorNotice: true, text: ka.opNewChat(from, user.name, recent) });
       // The photo they just sent goes along with what the bot read on it, so they don't explain it again.
       const img = recentImage(user);
-      if (img) await bus.send({ to: op, text: ka.opImage(from, user.name, img.summary), image: { mediaId: img.mediaId } });
+      if (img) await bus.send({ to: op, operatorNotice: true, text: ka.opImage(from, user.name, img.summary), image: { mediaId: img.mediaId } });
       user.lastImage = undefined;
     }
     store.save();
@@ -96,13 +105,31 @@ export async function handleIncoming(from: string, text: string, profileName?: s
   }
   // An unconfirmed draft expires after 30 minutes of silence, so an old half-finished transfer never resurfaces.
   const now = Date.now();
-  if (user.step !== "idle" && user.lastSeenAt && now - Date.parse(user.lastSeenAt) > DRAFT_TTL_MS) resetDraft(user);
+  if (user.step !== "idle" && user.lastSeenAt && now - Date.parse(user.lastSeenAt) > DRAFT_TTL_MS) {
+    quality.track(`abandoned:${user.step}`);
+    resetDraft(user);
+  }
   user.lastSeenAt = new Date(now).toISOString();
   user.history.push({ role: "user", text });
 
   const ctx = agentContext(user);
   const { intent, engine } = await understand(text, ctx);
   console.log(`[${engine}] ${from}: ${JSON.stringify(text)} ->`, intent.intent, compact(intent));
+  quality.track("message");
+  quality.track(`engine:${engine}`);
+
+  // A spoken "yes" never confirms a price: the customer taps the button, so a misheard word can't start a payment.
+  if (opts.voice && intent.intent === "confirm" && user.step === "awaiting_confirm") {
+    await reply(user, {
+      text: ka.voiceConfirmTap,
+      buttons: [
+        { id: "btn_confirm", title: "დადასტურება" },
+        { id: "btn_cancel", title: "გაუქმება" },
+      ],
+    });
+    store.save();
+    return;
+  }
 
   // Informational answers never touch a sender's draft or recipient routing.
   if (intent.intent === "ask_fees" || intent.intent === "ask_limits" || intent.intent === "ask_timing") {
@@ -126,7 +153,9 @@ export async function handleIncoming(from: string, text: string, profileName?: s
     return;
   }
 
-  await handleSender(user, intent);
+  const stepBefore = user.step;
+  await handleSender(user, intent, text);
+  if (stepBefore === "idle" && user.step !== "idle") quality.track("transfer_started");
   store.save();
 }
 
@@ -144,29 +173,48 @@ function startsOwnTransfer(text: string, intent: Intent, asRecipient: Recipient[
   return false;
 }
 
-/** Messages from the operator's own WhatsApp: "+995… text" answers a customer, "/end +995…" hands the chat back. */
-async function handleOperator(cmd: Exclude<ReturnType<typeof parseOperatorCommand>, null>) {
+export type OperatorCommand = Exclude<ReturnType<typeof parseOperatorCommand>, null>;
+
+/**
+ * What the operator does in a customer's chat: "+995… text" answers, "/join" takes the chat over, "/end" hands it back.
+ * The same steps run from the operator's WhatsApp and from the web inbox; only WhatsApp gets the short acknowledgements.
+ * `delivered` is false when WhatsApp refused the reply (for example the customer last wrote more than 24 hours ago).
+ */
+export async function operatorAction(cmd: OperatorCommand, via: "whatsapp" | "inbox" = "whatsapp"): Promise<{ ok: boolean; delivered?: boolean }> {
   const op = config.whatsapp.operatorPhone;
+  const tell = async (text: string) => {
+    if (via === "whatsapp" && op) await bus.send({ to: op, operatorNotice: true, text });
+  };
   const customer = store.users.get(cmd.to);
-  if (!customer) return bus.send({ to: op, text: ka.opUnknown(cmd.to) });
+  if (!customer) {
+    await tell(ka.opUnknown(cmd.to));
+    return { ok: false };
+  }
   if (cmd.kind === "end") {
     endHandoff(customer);
     store.save();
-    await reply(customer, { text: ka.operatorEnded });
-    return bus.send({ to: op, text: ka.opEnded(cmd.to) });
+    const delivered = await reply(customer, { text: ka.operatorEnded });
+    await tell(ka.opEnded(cmd.to));
+    return { ok: true, delivered };
   }
   const waiting = inHandoff(customer);
   startHandoff(customer); // proactively joining or replying always pauses automatic conversation replies
   store.save();
-  if (!waiting) await reply(customer, { text: ka.operatorJoined });
+  let delivered = true;
+  if (!waiting) {
+    quality.track("handoff_operator");
+    delivered = await reply(customer, { text: ka.operatorJoined });
+  }
   if (cmd.kind === "join") {
     const recent = customer.history.slice(-8).map((h) => `${h.role}: ${h.text}`);
-    return bus.send({ to: op, text: ka.opNewChat(cmd.to, customer.name, recent) });
+    await tell(ka.opNewChat(cmd.to, customer.name, recent));
+    return { ok: true, delivered };
   }
-  if (cmd.kind !== "reply") return;
-  await reply(customer, { text: ka.operatorPrefix + cmd.text });
+  if (cmd.kind !== "reply") return { ok: true, delivered };
+  delivered = await reply(customer, { text: ka.operatorPrefix + cmd.text });
   store.save();
-  return bus.send({ to: op, text: ka.opSent(cmd.to) });
+  if (delivered) await tell(ka.opSent(cmd.to));
+  return { ok: true, delivered };
 }
 
 const DRAFT_TTL_MS = 30 * 60_000;
@@ -184,7 +232,7 @@ const inLimits = (cents: number) => cents <= config.maxTransferEur * 100 && cent
 
 async function reply(user: User, msg: Omit<Parameters<typeof bus.send>[0], "to">) {
   user.history.push({ role: "assistant", text: msg.text });
-  await bus.send({ ...msg, to: user.phone });
+  return bus.send({ ...msg, to: user.phone });
 }
 
 async function handleRecipient(phone: string, recs: Recipient[], intent: Intent) {
@@ -221,7 +269,7 @@ async function handleRecipient(phone: string, recs: Recipient[], intent: Intent)
   await reply(user, { text: ka.recipientHelp });
 }
 
-async function handleSender(user: User, intent: Intent) {
+async function handleSender(user: User, intent: Intent, said = "") {
   const d = user.draft;
 
   // Explicit restart words, or a greeting with nothing else in it, start a fresh conversation.
@@ -252,6 +300,7 @@ async function handleSender(user: User, intent: Intent) {
     case "help":
       return reply(user, { text: ka.help });
     case "cancel":
+      if (user.step !== "idle") quality.track(`cancelled:${user.step}`);
       user.draft = {};
       user.step = "idle";
       return reply(user, { text: ka.cancelled });
@@ -353,6 +402,7 @@ async function handleSender(user: User, intent: Intent) {
   if (changed) d.quote = undefined; // any change needs a fresh price
 
   if (!changed && user.step === "idle" && intent.intent !== "send_money") {
+    if (intent.intent !== "greeting") quality.missed(said, user.step);
     return reply(user, { text: intent.intent === "greeting" ? ka.welcome : ka.notUnderstood });
   }
   return advance(user);
@@ -432,6 +482,7 @@ async function advance(user: User) {
     ttlMinutes: config.quoteTtlMinutes,
   });
   user.step = "awaiting_confirm";
+  quality.track("quote_shown");
   return reply(user, {
     text: ka.quote(d.quote, recipient.name),
     buttons: [
