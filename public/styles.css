@@ -11,6 +11,15 @@
   --ok: #1a8f5a;
   --warn: #b7791f;
   --bad: #c0392b;
+  /* WhatsApp-flavoured accents (pay page): green action, soft lock card, expiring-rate amber */
+  --wa: #1f7a4d;
+  --wa-bright: #25d366;
+  --wa-soft: #e7f8ee;
+  --wa-ink: #136c3c;
+  --wa-line: #bfe9d0;
+  --soon-bg: #fff4e0;
+  --soon-ink: #8a5a00;
+  --soon-line: #f3d39a;
   --font: "Noto Sans Georgian", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }

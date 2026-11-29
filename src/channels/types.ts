@@ -8,6 +8,19 @@ export interface OutMessage {
   text: string;
   buttons?: Button[]; // max 3 on WhatsApp
   link?: { url: string; label: string };
+  /** A WhatsApp list menu: one button that opens up to 10 choices, each with an optional description. */
+  list?: ListMenu;
+}
+
+export interface ListRow {
+  id: string; // sent back as the user's reply when picked
+  title: string; // max 24 characters on WhatsApp
+  description?: string; // max 72 characters
+}
+
+export interface ListMenu {
+  button: string; // label of the button that opens the list, max 20 characters
+  rows: ListRow[]; // max 10 on WhatsApp
 }
 
 export interface ChatLine extends OutMessage {

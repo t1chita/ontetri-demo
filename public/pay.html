@@ -47,7 +47,7 @@
   .done { text-align: center; padding: 28px 20px; }
   .done h1 { font-size: 22px; margin: 8px 0 6px; }
   .done .ico-big { color: var(--ok); }
-  .wa { background: #1f7a4d; }
+  .wa { background: var(--wa); }
   #stripe-element { min-height: 40px; }
   .paytabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
   .paytabs button { display: grid; gap: 2px; justify-items: center; padding: 10px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-weight: 600; font-size: 14px; }
@@ -65,12 +65,37 @@
   .sheet .bank { font-size: 12px; color: var(--muted); text-transform: none; margin-bottom: 14px; }
   @keyframes up { from { transform: translateY(30px); opacity: .5; } }
   @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .lockbar .bar i { transition: none; } }
+  /* WhatsApp-style summary card, rate lock and big pay button */
+  .chat-head { display: flex; align-items: center; gap: 10px; text-align: left; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--wa-bright); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
+  .who-col { display: grid; gap: 1px; }
+  .who-col b { color: var(--navy); font-size: 16px; }
+  .who-col small { color: var(--muted); font-size: 13px; }
+  .hero .amount { font-size: 40px; margin: 14px 0 10px; }
+  .lock { display: flex; align-items: center; gap: 10px; background: var(--wa-soft); color: var(--wa-ink); border: 1px solid var(--wa-line); border-radius: 14px; padding: 10px 12px; text-align: left; }
+  .lock .lock-text { display: grid; flex: 1; line-height: 1.25; }
+  .lock .lock-text b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .lock .lock-text small { font-size: 12px; opacity: .85; }
+  .lock .lock-time { display: grid; gap: 4px; justify-items: end; }
+  .lock time { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lock .bar { width: 64px; height: 4px; background: rgba(19,108,60,.18); border-radius: 4px; overflow: hidden; }
+  .lock .bar i { display: block; height: 100%; background: currentColor; transition: width 1s linear; }
+  .lock.soon { background: var(--soon-bg); color: var(--soon-ink); border-color: var(--soon-line); }
+  .receipt .row { border-bottom: 1px dashed var(--line); }
+  .receipt .row:last-child { border-bottom: 0; }
+  #payBtn, #savedBtn { position: sticky; bottom: max(12px, env(safe-area-inset-bottom, 0px)); min-height: 58px; font-size: 18px; font-weight: 700; border-radius: 16px; background: var(--wa); box-shadow: 0 8px 20px rgba(16,27,64,.22); z-index: 2; }
+  .back-wa { margin-left: auto; color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.12); border-radius: 999px; padding: 5px 10px; }
+  .back-wa + .test { margin-left: 0; }
+  .pay-head .test { white-space: nowrap; }
+  @media (max-width: 400px) { .back-wa { padding: 5px 8px; font-size: 12px; } .pay-head .test { font-size: 11px; padding: 3px 8px; } }
+  @media (prefers-reduced-motion: reduce) { .lock .bar i { transition: none; } }
 </style>
 </head>
 <body>
 <header class="pay-head">
   <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#16245a"/><path fill="#78E5FF" d="M21.5 17h21v8L32 30.8 21.5 25z"/><path fill="#78E5FF" d="M17 26.3 32 34.2l15-7.9v16.2L32 47.1 17 42.5z"/></svg>
   <b>On<span>Tetri</span></b>
+  <a class="back-wa" id="backWa" href="https://wa.me/" hidden>WhatsApp</a>
   <span class="test">სატესტო რეჟიმი</span>
 </header>
 <main id="app"><div class="card">იტვირთება…</div></main>
@@ -108,21 +133,32 @@ async function api(path, body) {
 
 function summary(s) {
   const q = s.quote, name = esc(s.recipientName);
+  const initial = esc((firstName(s.recipientName) || "?").slice(0, 1));
+  const open = s.status === "awaiting_payment";
   const rateRow = q.rate
     ? `<div class="row"><span>კურსი<small>ეროვნული ბანკი, დანამატის გარეშე</small></span><span>1 € = ${q.rate.toFixed(4)} ₾</span></div>`
     : `<div class="row"><span>ვალუტა</span><span>ევრო, კონვერტაციის გარეშე</span></div>`;
+  const lock = open
+    ? `<div class="lock" id="lock" role="timer" aria-live="off">
+        ${ICON.lock}
+        <span class="lock-text"><b>${q.rate ? `1 € = ${q.rate.toFixed(4)} ₾` : "ფასი"}</b><small>დაფიქსირებულია</small></span>
+        <span class="lock-time"><time id="left">--:--</time><span class="bar"><i id="bar"></i></span></span>
+      </div>`
+    : "";
   return `<section class="card hero" aria-label="გადარიცხვის დეტალები">
-    <div class="who">${name} მიიღებს</div>
+    <div class="chat-head">
+      <span class="avatar" aria-hidden="true">${initial}</span>
+      <span class="who-col"><b>${name}</b><small>${q.payoutCurrency === "GEL" ? "მიიღებს ლარში, ბარათზე ან ანგარიშზე" : "მიიღებს ევროში, ბარათზე ან ანგარიშზე"}</small></span>
+    </div>
     <div class="amount">${amt(q.payoutCents, q.payoutCurrency)}</div>
-    <div class="sub">${q.payoutCurrency === "GEL" ? "ლარში, ბარათზე ან ანგარიშზე" : "ევროში, ბარათზე ან ანგარიშზე"}</div>
-    <div class="rows">
+    ${lock}
+    <div class="rows receipt">
       <div class="row"><span>გზავნით</span><span>${eur(q.amountCents)}</span></div>
       ${rateRow}
       <div class="row"><span>საკომისიო (${feePct(q)}%)</span><span>${eur(q.feeCents)}</span></div>
       <div class="row total"><span>სულ გადასახდელი<small>საბანკო გადარიცხვით</small></span><span>${eur(q.totalCents)}</span></div>
       ${s.cardTotalCents > q.totalCents ? `<div class="row"><span>ბარათით<small>+${s.cardExtraPercent}% ბარათის საკომისიო</small></span><span>${eur(s.cardTotalCents)}</span></div>` : ""}
     </div>
-    ${s.status === "awaiting_payment" ? `<div class="lockbar">${ICON.clock}<span>კურსი დაფიქსირებულია</span><div class="bar"><i id="bar"></i></div><time id="left">--:--</time></div>` : ""}
   </section>`;
 }
 const feePct = q => Math.round((q.feeCents / q.amountCents) * 1000) / 10 || 1;
@@ -205,6 +241,8 @@ function draw() {
   else if (!s.kycVerified) html += kycStep();
   else html += payStep(s);
   app.innerHTML = html + footer();
+  const back = document.getElementById("backWa");
+  if (back && s.whatsappNumber) { back.href = `https://wa.me/${s.whatsappNumber}`; back.hidden = false; back.innerHTML = `${ICON.chat} WhatsApp`; }
   if (s.status === "awaiting_payment") startCountdown();
   wire();
 }
@@ -216,6 +254,8 @@ function startCountdown() {
     const left = document.getElementById("left"), bar = document.getElementById("bar");
     if (left) left.textContent = ms > 0 ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}` : "0:00";
     if (bar) bar.style.width = Math.max(0, Math.min(100, (ms / total) * 100)) + "%";
+    const lock = document.getElementById("lock");
+    if (lock) lock.classList.toggle("soon", ms > 0 && ms < 2 * 60 * 1000);
     if (ms <= 0) { clearInterval(timer); await refreshQuote(); }
   };
   tick(); timer = setInterval(tick, 1000);

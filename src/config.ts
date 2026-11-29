@@ -91,6 +91,8 @@ export const config = {
     /** Messages one phone may send per minute before the bot pauses replies to it. */
     perMinuteLimit: num("WHATSAPP_PER_MINUTE_LIMIT", 20),
     /** The bot's number for "back to WhatsApp" links, digits only (wa.me format). */
+    /** WhatsApp number of the person who answers "ოპერატორი" chats, e.g. +995599123456. Empty = no hand-off. */
+    operatorPhone: (process.env.OPERATOR_PHONE || "").replace(/[^\d+]/g, ""),
     displayNumber: (process.env.WHATSAPP_DISPLAY_NUMBER || "15551504423").replace(/\D/g, ""),
   },
   dataDir: process.env.DATA_DIR || ".data",

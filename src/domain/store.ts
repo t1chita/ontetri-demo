@@ -45,6 +45,8 @@ export interface User {
   /** ISO time of the user's last message; unconfirmed drafts expire after 30 minutes of silence. */
   lastSeenAt?: string;
   history: { role: "user" | "assistant"; text: string }[];
+  /** ISO time until which a real person handles this chat and the bot stays quiet ("ოპერატორი"). */
+  handoffUntil?: string;
 }
 
 interface Snapshot {

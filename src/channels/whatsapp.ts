@@ -12,6 +12,7 @@ export function textPayload(msg: OutMessage) {
 
 /**
  * The richest WhatsApp form for a message:
+ * - a list menu (up to 10 choices with descriptions) when it has a list;
  * - reply buttons (max 3, titles max 20 chars) when it has buttons;
  * - a "cta_url" button that opens the link when it has a link (payment page, recipient card page);
  * - plain text otherwise.
@@ -19,6 +20,30 @@ export function textPayload(msg: OutMessage) {
  */
 export function buildPayload(msg: OutMessage) {
   const to = msg.to.replace(/^\+/, "");
+  if (msg.list?.rows.length) {
+    const body = msg.link ? `${msg.text}\n\n${msg.link.label}: ${msg.link.url}` : msg.text;
+    return {
+      messaging_product: "whatsapp",
+      to,
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text: body.slice(0, 1024) },
+        action: {
+          button: msg.list.button.slice(0, 20),
+          sections: [
+            {
+              rows: msg.list.rows.slice(0, 10).map((r) => ({
+                id: r.id.slice(0, 200),
+                title: r.title.slice(0, 24),
+                ...(r.description ? { description: r.description.slice(0, 72) } : {}),
+              })),
+            },
+          ],
+        },
+      },
+    };
+  }
   if (msg.buttons?.length) {
     const body = msg.link ? `${msg.text}\n\n${msg.link.label}: ${msg.link.url}` : msg.text;
     return {
@@ -117,6 +142,8 @@ export function parseWebhook(body: any): IncomingWhatsApp[] {
         if (m.type === "text") out.push({ from, text: m.text.body, id, readable: true });
         else if (m.type === "interactive" && m.interactive?.button_reply)
           out.push({ from, text: m.interactive.button_reply.id, id, readable: true });
+        else if (m.type === "interactive" && m.interactive?.list_reply)
+          out.push({ from, text: m.interactive.list_reply.id, id, readable: true });
         else if (m.type === "button") out.push({ from, text: m.button.payload ?? m.button.text, id, readable: true });
         else out.push({ from, text: `[${m.type}]`, id, readable: false });
       }

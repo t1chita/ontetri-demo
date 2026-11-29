@@ -30,6 +30,10 @@
   .typing { color: #8696a0; font-size: 12px; padding: 0 12px; min-height: 16px; }
   .label { text-align: center; color: var(--muted); font-size: 13px; margin-top: 8px; font-weight: 600; }
   .bubble em.hint { opacity: .6; }
+  .walist { margin-top: 6px; border-top: 1px solid #33454f; }
+  .walist summary { color: #53bdeb; font-weight: 600; text-align: center; padding: 8px; cursor: pointer; list-style: none; }
+  .walist button { display: grid; gap: 2px; width: 100%; text-align: left; background: #2a3942; color: #e9edef; border: 0; border-radius: 8px; padding: 8px 10px; margin-top: 4px; cursor: pointer; }
+  .walist button small { color: #8696a0; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -96,10 +100,12 @@ function render(line) {
   const mine = line.direction === "in";
   div.className = "bubble " + (mine ? "me" : "them");
   (line.buttons || []).forEach(b => buttonTitles[b.id] = b.title);
+  (line.list?.rows || []).forEach(r => buttonTitles[r.id] = r.title);
   const text = mine && buttonTitles[line.text] ? buttonTitles[line.text] : line.text;
   let html = (mine ? "" : `<div class="from">OnTetri</div>`) + waFormat(esc(text));
   if (line.link) html += `<div class="btns"><a class="linkbtn" href="${esc(line.link.url)}" target="_blank" rel="noopener"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg> ${esc(line.link.label)}</a></div>`;
   if (line.buttons?.length) html += `<div class="btns">${line.buttons.map(b => `<button type="button" data-id="${esc(b.id)}">${esc(b.title)}</button>`).join("")}</div>`;
+  if (line.list?.rows?.length) html += `<details class="walist"><summary>☰ ${esc(line.list.button)}</summary>${line.list.rows.map(r => `<button type="button" data-id="${esc(r.id)}"><b>${esc(r.title)}</b>${r.description ? `<small>${esc(r.description)}</small>` : ""}</button>`).join("")}</details>`;
   html += `<time>${new Date(line.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>`;
   div.innerHTML = html;
   div.querySelectorAll("button[data-id]").forEach(b => b.addEventListener("click", () => send(line.to, b.dataset.id)));
