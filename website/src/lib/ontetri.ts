@@ -23,27 +23,27 @@ export const quoteSchema = z.object({
   withinLimits: z.boolean(),
 });
 export type Quote = z.infer<typeof quoteSchema>;
-/** Fee rule: 1% by bank transfer, 2% by card, minimum €1 either way. */
+/** Fee rule: 1.5% by bank transfer, 2.5% by card, minimum €1 either way. */
 export function feeFor(amount: number, percent: number) {
   return Math.max(1, Math.round(amount * percent) / 100);
 }
-/** Card total from the quote response; derived from the 2% rule only if the API omits it. */
+/** Card total from the quote response; derived from the 2.5% rule only if the API omits it. */
 export function cardTotal(quote: Quote) {
-  return quote.cardTotalEur ?? Math.round((quote.sendEur + feeFor(quote.sendEur, 2)) * 100) / 100;
+  return quote.cardTotalEur ?? Math.round((quote.sendEur + feeFor(quote.sendEur, 2.5)) * 100) / 100;
 }
 export function fallbackQuote(amount: number): Quote {
   amountSchema.parse(amount);
-  const fee = feeFor(amount, 1);
+  const fee = feeFor(amount, 1.5);
   return {
     sendEur: amount,
     feeEur: fee,
     totalEur: Math.round((amount + fee) * 100) / 100,
-    cardTotalEur: Math.round((amount + feeFor(amount, 2)) * 100) / 100,
+    cardTotalEur: Math.round((amount + feeFor(amount, 2.5)) * 100) / 100,
     receive: Math.round(amount * 2.8406 * 100) / 100,
     receiveCurrency: "GEL",
     rate: 2.8406,
     rateSource: "28/11/2026",
-    feePercent: 1,
+    feePercent: 1.5,
     withinLimits: true,
   };
 }

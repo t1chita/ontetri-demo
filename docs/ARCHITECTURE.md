@@ -30,7 +30,7 @@ Fee: OnTetri keeps the €3 minus partner costs (estimated €2.25 on €300; se
 | Chat channel | `channels/whatsapp.ts`, `channels/bus.ts` | Simulator page; WhatsApp Cloud API code ready | WhatsApp Cloud API, verified business, approved templates |
 | Understanding | `agent/groq.ts`, `agent/claude.ts`, `agent/rules.ts` | Groq or Claude structured output (`LLM_PROVIDER`); rule parser offline or on error | Same, plus voice notes (speech to text), eval set of real messages |
 | Conversation | `conversation.ts` | In-memory per phone | Same logic, state in Postgres |
-| Pricing | `domain/fees.ts`, `rates/nbg.ts` | 1% (min €1), NBG API | Same; rate from exchange partner, checked against NBG |
+| Pricing | `domain/fees.ts`, `rates/nbg.ts` | 1.5% bank / 2.5% card (min €1), NBG API | Same; rate from exchange partner, checked against NBG |
 | Orders | `domain/order.ts` | State machine with events | Same, plus idempotency keys and retries |
 | Ledger | `domain/ledger.ts` | Double-entry in memory | Postgres, daily reconciliation against partner statements |
 | ID check | `server.ts /kyc` | Any name + photo passes | Sumsub or Veriff web SDK; AML screening |

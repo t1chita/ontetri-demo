@@ -14,7 +14,7 @@ Read `README.md` and `docs/ARCHITECTURE.md` first. Product context lives one lev
 - **Transfer limits are code, not AI:** `MAX_TRANSFER_EUR` (default 1000) and `MIN_TRANSFER_EUR` (default 10), checked in `conversation.ts`.
 - The sender gives only the recipient's name and phone. The recipient adds their own card/IBAN.
 - Lari conversion uses the NBG official rate with no margin. Euro payout means no conversion.
-- **Price:** bank transfer 1% (min €1); card pays `CARD_EXTRA_PERCENT` (default 1) on top, so 2%. Helpers `cardExtraCents` / `cardTotalCents` in `src/domain/fees.ts`. The card extra is booked to `fee_revenue` in the ledger.
+- **Price:** bank transfer `FEE_PERCENT` (default 1.5, min €1); card pays `CARD_EXTRA_PERCENT` (default 1) on top, so 2.5%. Helpers `cardExtraCents` / `cardTotalCents` in `src/domain/fees.ts`. The card extra is booked to `fee_revenue` in the ledger.
 - **Circle runs only with a sandbox key** (`SAND_...`); live keys are refused. Never move real money from this demo.
 - **Never commit keys.** They live only in `.env` (local) and Railway variables.
 - Default Claude model is `claude-opus-5-5` (set `CLAUDE_MODEL` to change).

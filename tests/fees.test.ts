@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildQuote, calcFee, eurCentsForGel, isQuoteExpired } from "../src/domain/fees.js";
+import { buildQuote, calcFee, cardExtraCents, cardTotalCents, eurCentsForGel, isQuoteExpired } from "../src/domain/fees.js";
+import { config } from "../src/config.js";
+import { toCents } from "../src/domain/money.js";
 
 const policy = { percent: 1, minCents: 100 };
 
@@ -52,5 +54,26 @@ describe("exact lari amounts", () => {
   it("needs GEL payout and positive cents", () => {
     expect(() => buildQuote({ targetGelCents: 1000, payoutCurrency: "EUR", eurGel: 3, rateSource: "t", policy, ttlMinutes: 1 })).toThrow();
     expect(() => eurCentsForGel(0, 3)).toThrow();
+  });
+});
+
+describe("price: 1.5% by bank transfer, 2.5% by card", () => {
+  const price = { percent: config.feePercent, minCents: toCents(config.feeMinEur) };
+
+  it("charges €4.50 on €300 by bank transfer, so the sender pays €304.50", () => {
+    const q = buildQuote({ amountCents: 30000, payoutCurrency: "GEL", eurGel: 2.8406, rateSource: "t", policy: price, ttlMinutes: 10 });
+    expect(q.feeCents).toBe(450);
+    expect(q.totalCents).toBe(30450);
+    expect(q.payoutCents).toBe(85218); // the family still gets the full NBG-rate amount
+  });
+
+  it("charges €7.50 on €300 by card, so the sender pays €307.50", () => {
+    const q = buildQuote({ amountCents: 30000, payoutCurrency: "GEL", eurGel: 2.8406, rateSource: "t", policy: price, ttlMinutes: 10 });
+    expect(q.feeCents + cardExtraCents(q, config.cardExtraPercent)).toBe(750);
+    expect(cardTotalCents(q, config.cardExtraPercent)).toBe(30750);
+  });
+
+  it("keeps the €1 minimum", () => {
+    expect(calcFee(5000, price)).toBe(100); // 1.5% of €50 is €0.75
   });
 });
