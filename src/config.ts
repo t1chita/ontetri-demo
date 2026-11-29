@@ -85,6 +85,9 @@ export const config = {
   payLinkTtlMinutes: num("PAY_LINK_TTL_MINUTES", 30),
   whatsapp: {
     enabled: process.env.WHATSAPP_ENABLED === "true",
+    recipientTemplate: process.env.WHATSAPP_RECIPIENT_TEMPLATE || "ontetri_transfer_update",
+    templateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE || "ka",
+    templateApproved: process.env.WHATSAPP_TEMPLATE_APPROVED === "true",
     token: process.env.WHATSAPP_TOKEN || "",
     phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || "",
     verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || "",

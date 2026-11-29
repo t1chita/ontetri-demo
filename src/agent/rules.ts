@@ -38,6 +38,10 @@ export function parseWithRules(raw: string, ctx: AgentContext): Intent {
   if (t === "btn_received") return emptyIntent("received");
   if (t === "btn_repeat") return emptyIntent("repeat_last");
 
+  // Service questions never contribute amounts/names to a transfer draft.
+  if (/საკომისიო|რამდენი ღირს|\bfees?\b|commission|sakomisio/i.test(t)) return emptyIntent("ask_fees");
+  if (/ლიმიტ|მინიმუმ|მაქსიმუმ|მინიმალურ|მაქსიმალურ|\blimits?\b|minimum|maximum/i.test(t)) return emptyIntent("ask_limits");
+  if (/რამდენ ხანში|რამდენი დრო|რამდენ დროს|რამდენი ხანი|რამდენ ხანს|how long|duration|timing/i.test(t)) return emptyIntent("ask_timing");
   const out = emptyIntent("other");
 
   // Phone numbers: +995 5xx xxx xxx or 5xx xxx xxx
@@ -168,6 +172,8 @@ const UNITS: Record<string, number> = { ორი: 2, სამი: 3, ოთხ
 
 function wordValue(w: string): { kind: "hundreds" | "tens" | "thousand"; n: number } | null {
   const lw = w.toLowerCase();
+  // English "as" in "same as last time" is not the Georgian Latin number "asi" (100).
+  if (lw === "as") return null;
   if (THOUSAND.has(lw)) return { kind: "thousand", n: 1000 };
   const h = HUNDREDS[lw] ?? HUNDREDS[lw + "ი"] ?? HUNDREDS[lw + "i"];
   if (h) return { kind: "hundreds", n: h };

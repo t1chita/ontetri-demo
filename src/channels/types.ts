@@ -6,6 +6,8 @@ export interface Button {
 export interface OutMessage {
   to: string;
   text: string;
+  /** Recipient update: outside the customer-service window, queue details and send an approved utility template. */
+  recipientNotification?: boolean;
   buttons?: Button[]; // max 3 on WhatsApp
   link?: { url: string; label: string };
   /** A WhatsApp list menu: one button that opens up to 10 choices, each with an optional description. */

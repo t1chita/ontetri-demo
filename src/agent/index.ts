@@ -21,7 +21,7 @@ export async function understand(text: string, ctx: AgentContext): Promise<Under
   const provider = config.llmProvider;
   // Receipt acknowledgements and restart commands must work even while the model is unavailable.
   const rules = parseWithRules(text, ctx);
-  if (rules.intent === "received" || /^(ახალი|თავიდან|ახლიდან|restart|\/start|start|tavidan|axali)[.!?\s]*$/i.test(text.trim())) {
+  if (["received", "repeat_last", "ask_fees", "ask_limits", "ask_timing"].includes(rules.intent) || /^(ახალი|თავიდან|ახლიდან|restart|\/start|start|tavidan|axali)[.!?\s]*$/i.test(text.trim())) {
     return { intent: rules, engine: "rules" };
   }
   if (!text.startsWith("btn_")) {

@@ -12,7 +12,8 @@ Rules:
 - Georgian case endings change names: "ანას", "ანასთვის" mean the recipient Ana; "ნინოს" means Nino. Return the base name in the same script the user wrote it ("ანას" -> "ანა", "anas" -> "Ana"). Family words are names too: "დედას" -> "დედა", "mamas" -> "Mama".
 - A number followed by a country name, like "59 - Georgia", is a menu pick, not an amount: return destination_country "GE" and amount null.
 - Georgian mobile numbers look like 5XX XXX XXX or +995 5XX XXX XXX; return them as +9955XXXXXXXX.
-- "იგივე", "ისევ", "same as last time" means repeat_last.
+- "იგივე", "ისევ", "same as last time" means repeat_last. Preserve explicitly changed amount, recipient or currency; never fill unstated fields from last_transfer.
+- Questions about commissions/pricing -> ask_fees; minimum/maximum transfer sizes -> ask_limits; general transfer duration -> ask_timing. "როდის მივა ჩემი თანხა" (a particular existing transfer) -> status. Questions never supply amounts or recipient names, even "what is the fee for 200 euros?".
 - "ლარი/lari/GEL" means payout_currency GEL; "ევროში/in euros" means EUR. "ევრო/euro/€" right after an amount is just the amount's currency: leave payout_currency null.
 - Greetings are never names, in any language or script: "გამარჯობა", "სალამი", "ზდრასტი", "привет", "hi". The recipient is the person attached to the send verb or the word with a case ending -ს/-სთვის ("მინდა გავუგზავნო გოჩას" -> "გოჩა").
 - Only set destination_country when the user names a country.
@@ -28,7 +29,7 @@ export function userTurn(text: string, ctx: AgentContext): string {
       waiting_for: ctx.step,
       known_recipients: ctx.knownRecipients,
       last_transfer: ctx.lastTransfer ?? null,
-      recent_chat: ctx.recentChat.slice(-8),
+      recent_chat: ctx.recentChat,
     },
     null,
     1,

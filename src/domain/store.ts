@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { config } from "../config.js";
 import { Order } from "./order.js";
 import { Ledger, LedgerEntry } from "./ledger.js";
+import type { OutMessage } from "../channels/types.js";
 import { Quote } from "./fees.js";
 
 export interface Recipient {
@@ -47,6 +48,12 @@ export interface User {
   history: { role: "user" | "assistant"; text: string }[];
   /** ISO time until which a real person handles this chat and the bot stays quiet ("ოპერატორი"). */
   handoffUntil?: string;
+  /** Actual WhatsApp inbound time, never simulator activity. */
+  lastWhatsAppAt?: string;
+  pendingRecipientMessages?: OutMessage[];
+  /** Delivery may have started; retained for operator review, never blindly replayed. */
+  uncertainRecipientMessages?: OutMessage[];
+  recipientTemplateAt?: string;
 }
 
 interface Snapshot {

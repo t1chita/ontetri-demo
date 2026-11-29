@@ -85,6 +85,13 @@ export async function handleIncoming(from: string, text: string, profileName?: s
   const { intent, engine } = await understand(text, ctx);
   console.log(`[${engine}] ${from}: ${JSON.stringify(text)} ->`, intent.intent, compact(intent));
 
+  // Informational answers never touch a sender's draft or recipient routing.
+  if (intent.intent === "ask_fees" || intent.intent === "ask_limits" || intent.intent === "ask_timing") {
+    await reply(user, { text: intent.intent === "ask_fees" ? ka.feesAnswer() : intent.intent === "ask_limits" ? ka.limitsAnswer() : ka.timingAnswer });
+    store.save();
+    return;
+  }
+
   // Messages from a recipient (someone who was added by a sender).
   const asRecipient = store.recipientByPhone(from);
   if (
@@ -179,6 +186,8 @@ async function handleRecipient(phone: string, recs: Recipient[], intent: Intent)
       await reply(sender, { text: ka.confirmedSender(r.name), buttons: [{ id: "btn_repeat", title: "იგივე" }] });
       return;
     }
+    const confirmed = [...store.orders.values()].some((o) => ids.has(o.recipientId) && o.status === "confirmed");
+    return reply(user, { text: confirmed ? ka.receiptAlreadyConfirmed : ka.noPayoutToConfirm });
   }
   // Money waiting and no card yet: send the add-card link again (also opens WhatsApp's 24-hour window).
   const waiting = recs.find((r) => !r.payout);
@@ -234,20 +243,35 @@ async function handleSender(user: User, intent: Intent) {
     case "repeat_last": {
       const last = store.lastOrderOf(user.phone);
       if (!last) return reply(user, { text: ka.nothingToRepeat });
+      const originalRecipient = store.recipients.get(last.recipientId);
+      const changedRecipient = intent.recipient_name ? findRecipient(user.phone, intent.recipient_name) : undefined;
       user.draft = {
-        amountCents: last.quote.amountCents,
-        recipientId: last.recipientId,
-        payoutCurrency: last.quote.payoutCurrency,
+        ...(last.quote.fixedPayout ? { targetGelCents: last.quote.payoutCents } : { amountCents: last.quote.amountCents }),
+        ...(intent.recipient_name
+          ? changedRecipient ? { recipientId: changedRecipient.id } : { newRecipientName: intent.recipient_name }
+          : originalRecipient?.ownerPhone === user.phone ? { recipientId: originalRecipient.id } : {}),
+        payoutCurrency: intent.payout_currency ?? last.quote.payoutCurrency,
       };
       // A new amount in the same message wins ("same, but 200").
       if (intent.amount_eur) {
         if (intent.amount_eur > config.maxTransferEur) return reply(user, { text: ka.amountTooHigh() });
         if (intent.amount_eur < config.minTransferEur) return reply(user, { text: ka.amountTooLow() });
         user.draft.amountCents = toCents(intent.amount_eur);
+        user.draft.targetGelCents = undefined;
       } else if (intent.amount_gel) {
         user.draft.amountCents = undefined;
         user.draft.targetGelCents = toCents(intent.amount_gel);
         user.draft.payoutCurrency = "GEL";
+      }
+      if (user.draft.payoutCurrency === "EUR" && user.draft.targetGelCents) {
+        user.draft.amountCents = last.quote.amountCents;
+        user.draft.targetGelCents = undefined;
+      }
+      if (intent.recipient_phone && user.draft.newRecipientName) {
+        const r = addRecipient(user, user.draft.newRecipientName, intent.recipient_phone);
+        user.draft.recipientId = r.id;
+        user.draft.newRecipientName = undefined;
+        await inviteRecipient(user, r);
       }
       return advance(user);
     }
@@ -462,6 +486,7 @@ async function inviteRecipient(sender: User, r: Recipient) {
   if (r.payout) return;
   await bus.send({
     to: r.phone,
+    recipientNotification: true,
     text: ka.inviteRecipient(r.name, sender.name || "თქვენი ახლობელი"),
     link: { url: `${config.publicUrl}/r/${r.inviteToken}`, label: "ბარათის დამატება" },
   });
@@ -477,7 +502,7 @@ function agentContext(user: User): AgentContext {
       last && lastR
         ? { amountEur: fromCents(last.quote.amountCents), recipientName: lastR.name, currency: last.quote.payoutCurrency }
         : undefined,
-    recentChat: user.history.slice(-8),
+    recentChat: user.history,
   };
 }
 
