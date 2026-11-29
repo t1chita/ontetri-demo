@@ -170,20 +170,41 @@ const THOUSAND = new Set(["ათასი", "ათას", "atasi", "atas"]);
 // Small numbers only count as a multiplier right before "ასი": "სამი ასი" / "sami asi" = 300.
 const UNITS: Record<string, number> = { ორი: 2, სამი: 3, ოთხი: 4, ხუთი: 5, ori: 2, sami: 3, otxi: 4, xuti: 5 };
 
+// Every number from 10 to 99, with or without a case ending: "სამოცდაათი", "სამოცდაათ ევროს", "ოთხმოცდათხუთმეტი".
+const SCORES: Record<string, number> = { ოც: 20, ორმოც: 40, სამოც: 60, ოთხმოც: 80 };
+const UNDER_20: Record<string, number> = {
+  ერთ: 1, ორ: 2, სამ: 3, ოთხ: 4, ხუთ: 5, ექვს: 6, შვიდ: 7, რვა: 8, ცხრა: 9, ათ: 10, თერთმეტ: 11, თორმეტ: 12, ცამეტ: 13,
+  თოთხმეტ: 14, თხუთმეტ: 15, თექვსმეტ: 16, ჩვიდმეტ: 17, თვრამეტ: 18, ცხრამეტ: 19,
+};
+const UNDER_20_RE = Object.keys(UNDER_20).sort((a, b) => b.length - a.length).join("|");
+const TENS_RE = new RegExp(`^(?:(ორმოც|სამოც|ოთხმოც|ოც)(?:და(${UNDER_20_RE}))?|(${UNDER_20_RE}))(?:ი|ს|ის)?$`);
+/** Speech-to-text sometimes splits the word: "სამოცდა ათი". */
+const SPLIT_TENS_RE = new RegExp(`(^|\\s)(ორმოც|სამოც|ოთხმოც|ოც)და\\s+(?=(?:${UNDER_20_RE})(?:ი|ს|ის)?(?:[\\s.,!?;:]|$))`, "g");
+const TRAILING_PUNCT = /[.,!?;:…]+$/;
+
+function tensValue(lw: string): number | null {
+  const m = TENS_RE.exec(lw);
+  if (!m) return null;
+  const n = m[1] ? SCORES[m[1]] + (m[2] ? UNDER_20[m[2]] : 0) : UNDER_20[m[3]];
+  return n >= 10 ? n : null; // a lone small number word ("ორი კი") is left alone
+}
+
 function wordValue(w: string): { kind: "hundreds" | "tens" | "thousand"; n: number } | null {
-  const lw = w.toLowerCase();
+  const lw = w.toLowerCase().replace(TRAILING_PUNCT, "");
   // English "as" in "same as last time" is not the Georgian Latin number "asi" (100).
   if (lw === "as") return null;
   if (THOUSAND.has(lw)) return { kind: "thousand", n: 1000 };
   const h = HUNDREDS[lw] ?? HUNDREDS[lw + "ი"] ?? HUNDREDS[lw + "i"];
   if (h) return { kind: "hundreds", n: h };
   if (TENS[lw]) return { kind: "tens", n: TENS[lw] };
+  const t = tensValue(lw);
+  if (t) return { kind: "tens", n: t };
   return null;
 }
 
 /** Replaces runs of Georgian number words with digits. Leaves everything else as typed. */
 export function numberWordsToDigits(text: string): string {
-  const parts = text.split(/(\s+)/); // keep the spaces
+  const parts = text.replace(SPLIT_TENS_RE, "$1$2და").split(/(\s+)/); // keep the spaces
   const out: string[] = [];
   for (let i = 0; i < parts.length; i++) {
     const unit = UNITS[parts[i].toLowerCase()];
@@ -196,6 +217,7 @@ export function numberWordsToDigits(text: string): string {
     }
     // Then: [hundreds|thousand] [tens], e.g. "ათას ხუთასი", "ორას ორმოცდაათი".
     let lastKind: string | null = total ? "hundreds" : null;
+    let punct = "";
     for (;;) {
       const v = parts[j] ? wordValue(parts[j]) : null;
       if (!v) break;
@@ -205,9 +227,12 @@ export function numberWordsToDigits(text: string): string {
       total += v.n;
       lastKind = v.kind;
       j += 2;
+      // A comma or full stop ends the number: "სამოცდაათი, ანას".
+      punct = TRAILING_PUNCT.exec(parts[j - 2])?.[0] ?? "";
+      if (punct) break;
     }
     if (total > 0) {
-      out.push(String(total));
+      out.push(String(total) + punct);
       i = j - 2; // loop adds 1 more; j-1 is the space after the last number word
       continue;
     }

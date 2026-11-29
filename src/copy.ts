@@ -200,6 +200,9 @@ export const ka = {
   voiceUnavailable: (canHuman: boolean) => `ხმოვანი შეტყობინების მოსმენა ამ წუთას ვერ ხერხდება. გთხოვთ, მომწერეთ ტექსტით${canHuman ? " ან დაწერეთ „ოპერატორი“" : ""}.`,
   /** A price is never confirmed by voice: a misheard "yes" must not start a payment. */
   voiceConfirmTap: "უსაფრთხოებისთვის გადარიცხვას ხმოვანი შეტყობინებით ვერ დავადასტურებ. გადაამოწმეთ ფასი და დააჭირეთ „დადასტურება“.",
+  /** Speech-to-text confuses similar numbers (სამოცდაათი / ოცდაათი), so a spoken amount is confirmed before it is used. */
+  voiceAmountCheck: (amount: string) => `ხმოვანში თანხა ასე გავიგე: *${amount}*. სწორია?`,
+  voiceAmountType: "კარგი, ეს თანხა არ გამომიყენებია. გთხოვთ, თანხა ციფრებით მომწერეთ." + ex("70 ევრო"),
   voiceLine: (heard: string | null) => (heard ? `[ხმოვანი] ${heard}` : "[ხმოვანი — ვერ გაიშიფრა]"),
   /** To the operator's own WhatsApp; the recording follows as a separate message. */
   opVoice: (phone: string, name: string | undefined, heard: string | null) =>

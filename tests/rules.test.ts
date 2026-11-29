@@ -64,6 +64,13 @@ describe("rule parser (offline fallback)", () => {
     expect(numberWordsToDigits("ათასი")).toBe("1000");
     expect(numberWordsToDigits("ათას ხუთასი")).toBe("1500");
     expect(numberWordsToDigits("ორმოცდაათი")).toBe("50");
+    expect(numberWordsToDigits("სამოცდაათი ევრო")).toBe("70 ევრო");
+    expect(numberWordsToDigits("სამოცდაათ ევროს")).toBe("70 ევროს");
+    expect(numberWordsToDigits("სამოცდაათი, ანას")).toBe("70, ანას");
+    expect(numberWordsToDigits("სამოცდა ათი ევრო")).toBe("70 ევრო");
+    expect(numberWordsToDigits("ოთხმოცდათხუთმეტი")).toBe("95");
+    expect(numberWordsToDigits("ას ოცდახუთი ევრო")).toBe("125 ევრო");
+    expect(numberWordsToDigits("ასე გავიგე")).toBe("ასე გავიგე");
     expect(numberWordsToDigits("ორი კი")).toBe("ორი კი"); // a lone small number word is left alone
   });
 });
