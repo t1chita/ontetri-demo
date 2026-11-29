@@ -31,6 +31,7 @@ import { toCents } from "./domain/money.js";
 import { buildQuote, cardTotalCents } from "./domain/fees.js";
 import { describeProvider } from "./agent/index.js";
 import { requireAdmin } from "./auth.js";
+import { inHandoff } from "./support/handoff.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, "..", "public");
@@ -379,6 +380,8 @@ app.post("/webhooks/whatsapp", (req, res) => {
       continue;
     }
     bus.markWhatsApp(m.from);
+    store.user(m.from).lastWhatsAppAt = new Date().toISOString();
+    store.save();
     const rate = checkRate(m.from, config.whatsapp.perMinuteLimit);
     if (rate !== "ok") {
       console.warn(`[webhook] ${m.from} over ${config.whatsapp.perMinuteLimit} messages/min, skipped`);
@@ -386,12 +389,15 @@ app.post("/webhooks/whatsapp", (req, res) => {
       continue;
     }
     if (m.id) void markReadAndTyping(m.id);
-    if (!m.readable) {
+    if (!m.readable && !inHandoff(store.user(m.from))) {
       bus.send({ to: m.from, text: WA_TEXT_ONLY }).catch((e) => console.warn("send failed:", e.message));
       continue;
     }
     // One person's messages are handled one after another, so two quick taps can't race on the same draft.
-    runInOrder(m.from, () => handleIncoming(m.from, m.text, names[m.from])).catch((e) =>
+    runInOrder(m.from, async () => {
+      await bus.flushRecipientMessages(m.from);
+      await handleIncoming(m.from, m.text, names[m.from]);
+    }).catch((e) =>
       console.error("handleIncoming failed:", e),
     );
   }

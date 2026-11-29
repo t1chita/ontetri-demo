@@ -114,6 +114,7 @@ export async function tryPayout(order: Order, delay = config.pipelineDelayMs) {
       await bus.send({ to: order.senderPhone, text: ka.waitingForDetailsSender(recipient.name) });
       await bus.send({
         to: recipient.phone,
+        recipientNotification: true,
         text: ka.reminderRecipient(senderName(order)),
         link: { url: `${config.publicUrl}/r/${recipient.inviteToken}`, label: "ბარათის დამატება" },
       });
@@ -137,6 +138,7 @@ export async function tryPayout(order: Order, delay = config.pipelineDelayMs) {
   const amount = formatAmount(q.payoutCents, q.payoutCurrency);
   await bus.send({
     to: recipient.phone,
+    recipientNotification: true,
     text: ka.paidOutRecipient(amount, senderName(order), recipient.payout.masked),
     buttons: [{ id: "btn_received", title: "მივიღე" }],
   });
