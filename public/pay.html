@@ -47,7 +47,7 @@
   .done { text-align: center; padding: 28px 20px; }
   .done h1 { font-size: 22px; margin: 8px 0 6px; }
   .done .ico-big { color: var(--ok); }
-  .wa { background: #1f7a4d; }
+  .wa { background: var(--wa); }
   #stripe-element { min-height: 40px; }
   .paytabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
   .paytabs button { display: grid; gap: 2px; justify-items: center; padding: 10px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-weight: 600; font-size: 14px; }
@@ -67,12 +67,12 @@
   @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .lockbar .bar i { transition: none; } }
   /* WhatsApp-style summary card, rate lock and big pay button */
   .chat-head { display: flex; align-items: center; gap: 10px; text-align: left; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-  .avatar { width: 40px; height: 40px; border-radius: 50%; background: #25d366; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--wa-bright); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
   .who-col { display: grid; gap: 1px; }
   .who-col b { color: var(--navy); font-size: 16px; }
   .who-col small { color: var(--muted); font-size: 13px; }
   .hero .amount { font-size: 40px; margin: 14px 0 10px; }
-  .lock { display: flex; align-items: center; gap: 10px; background: #e7f8ee; color: #136c3c; border: 1px solid #bfe9d0; border-radius: 14px; padding: 10px 12px; text-align: left; }
+  .lock { display: flex; align-items: center; gap: 10px; background: var(--wa-soft); color: var(--wa-ink); border: 1px solid var(--wa-line); border-radius: 14px; padding: 10px 12px; text-align: left; }
   .lock .lock-text { display: grid; flex: 1; line-height: 1.25; }
   .lock .lock-text b { font-size: 15px; font-variant-numeric: tabular-nums; }
   .lock .lock-text small { font-size: 12px; opacity: .85; }
@@ -80,10 +80,10 @@
   .lock time { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .lock .bar { width: 64px; height: 4px; background: rgba(19,108,60,.18); border-radius: 4px; overflow: hidden; }
   .lock .bar i { display: block; height: 100%; background: currentColor; transition: width 1s linear; }
-  .lock.soon { background: #fff4e0; color: #8a5a00; border-color: #f3d39a; }
+  .lock.soon { background: var(--soon-bg); color: var(--soon-ink); border-color: var(--soon-line); }
   .receipt .row { border-bottom: 1px dashed var(--line); }
   .receipt .row:last-child { border-bottom: 0; }
-  #payBtn, #savedBtn { position: sticky; bottom: max(12px, env(safe-area-inset-bottom, 0px)); min-height: 58px; font-size: 18px; font-weight: 700; border-radius: 16px; background: #1f7a4d; box-shadow: 0 8px 20px rgba(16,27,64,.22); z-index: 2; }
+  #payBtn, #savedBtn { position: sticky; bottom: max(12px, env(safe-area-inset-bottom, 0px)); min-height: 58px; font-size: 18px; font-weight: 700; border-radius: 16px; background: var(--wa); box-shadow: 0 8px 20px rgba(16,27,64,.22); z-index: 2; }
   .back-wa { margin-left: auto; color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.12); border-radius: 999px; padding: 5px 10px; }
   .back-wa + .test { margin-left: 0; }
   .pay-head .test { white-space: nowrap; }
