@@ -19,6 +19,11 @@ export function describeProvider(provider: LlmProvider = config.llmProvider): st
 /** Uses the configured LLM (LLM_PROVIDER); falls back to the rule parser on any error. */
 export async function understand(text: string, ctx: AgentContext): Promise<Understood> {
   const provider = config.llmProvider;
+  // Receipt acknowledgements and restart commands must work even while the model is unavailable.
+  const rules = parseWithRules(text, ctx);
+  if (rules.intent === "received" || /^(ახალი|თავიდან|ახლიდან|restart|\/start|start|tavidan|axali)[.!?\s]*$/i.test(text.trim())) {
+    return { intent: rules, engine: "rules" };
+  }
   if (!text.startsWith("btn_")) {
     // Number words become digits before the model sees them ("ორასი" -> "200"); models misread them.
     const normalized = numberWordsToDigits(text);

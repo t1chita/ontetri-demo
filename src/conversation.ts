@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { store } from "./state.js";
 import { bus } from "./channels/bus.js";
+import { runInOrder } from "./channels/webhook-guard.js";
 import { understand } from "./agent/index.js";
 import { AgentContext, Intent } from "./agent/intent.js";
+import { parseWithRules } from "./agent/rules.js";
 import { buildQuote, eurCentsForGel, isQuoteExpired } from "./domain/fees.js";
 import { toCents, fromCents, formatEur, formatGel } from "./domain/money.js";
 import { Order, transition } from "./domain/order.js";
@@ -25,15 +27,32 @@ export async function handleIncoming(from: string, text: string, profileName?: s
   }
   bus.record("in", { to: from, text });
   const op = config.whatsapp.operatorPhone;
-  if (op && from === op) return handleOperator(text);
+  // A staff number is also a customer. Only explicit commands enter operator mode.
+  const command = op && from === op ? parseOperatorCommand(text) : null;
+  if (command) {
+    if (command.to === from) return bus.send({ to: from, text: ka.opSelf });
+    return runInOrder(command.to, () => handleOperator(command));
+  }
+  if (op && from === op && /^\/(join|take|end|bot|დასრულება)\b/i.test(text)) {
+    return bus.send({ to: from, text: ka.opUsage });
+  }
   const user = store.user(from);
   if (profileName && !user.name) user.name = profileName;
+
+  // Acknowledging money is independent of support mode and any sender draft.
+  const recipientIntent = parseWithRules(text, agentContext(user));
+  const receivedBy = store.recipientByPhone(from);
+  if (recipientIntent.intent === "received" && receivedBy.length) {
+    user.history.push({ role: "user", text });
+    await handleRecipient(from, receivedBy, recipientIntent);
+    store.save();
+    return;
+  }
 
   // Hand-off to a real person: while it lasts the bot stays quiet and forwards everything to the operator.
   if (inHandoff(user)) {
     if (wantsBot(text)) {
       endHandoff(user);
-      resetDraft(user);
       await reply(user, { text: ka.backToBot });
       if (op) await bus.send({ to: op, text: ka.opEnded(from) });
     } else if (op) {
@@ -70,9 +89,11 @@ export async function handleIncoming(from: string, text: string, profileName?: s
   const asRecipient = store.recipientByPhone(from);
   if (
     asRecipient.length &&
-    store.recipientsOf(from).length === 0 &&
-    user.step === "idle" &&
-    !startsOwnTransfer(text, intent, asRecipient)
+    ((intent.intent === "received") || (
+      store.recipientsOf(from).length === 0 &&
+      user.step === "idle" &&
+      !startsOwnTransfer(text, intent, asRecipient)
+    ))
   ) {
     await handleRecipient(from, asRecipient, intent);
     store.save();
@@ -98,23 +119,28 @@ function startsOwnTransfer(text: string, intent: Intent, asRecipient: Recipient[
 }
 
 /** Messages from the operator's own WhatsApp: "+995… text" answers a customer, "/end +995…" hands the chat back. */
-async function handleOperator(text: string) {
+async function handleOperator(cmd: Exclude<ReturnType<typeof parseOperatorCommand>, null>) {
   const op = config.whatsapp.operatorPhone;
-  const cmd = parseOperatorCommand(text);
-  if (!cmd) return bus.send({ to: op, text: ka.opUsage });
-  const customer = store.user(cmd.to);
+  const customer = store.users.get(cmd.to);
+  if (!customer) return bus.send({ to: op, text: ka.opUnknown(cmd.to) });
   if (cmd.kind === "end") {
     endHandoff(customer);
-    resetDraft(customer);
     store.save();
     await reply(customer, { text: ka.operatorEnded });
     return bus.send({ to: op, text: ka.opEnded(cmd.to) });
   }
   const waiting = inHandoff(customer);
-  if (waiting) startHandoff(customer); // each operator answer keeps the chat with the person a while longer
+  startHandoff(customer); // proactively joining or replying always pauses automatic conversation replies
+  store.save();
+  if (!waiting) await reply(customer, { text: ka.operatorJoined });
+  if (cmd.kind === "join") {
+    const recent = customer.history.slice(-8).map((h) => `${h.role}: ${h.text}`);
+    return bus.send({ to: op, text: ka.opNewChat(cmd.to, customer.name, recent) });
+  }
+  if (cmd.kind !== "reply") return;
   await reply(customer, { text: ka.operatorPrefix + cmd.text });
   store.save();
-  return bus.send({ to: op, text: waiting ? ka.opSent(cmd.to) : ka.opNotInHandoff(cmd.to) });
+  return bus.send({ to: op, text: ka.opSent(cmd.to) });
 }
 
 const DRAFT_TTL_MS = 30 * 60_000;
@@ -148,7 +174,8 @@ async function handleRecipient(phone: string, recs: Recipient[], intent: Intent)
       bus.orderChanged(order.id);
       await reply(user, { text: ka.thanksRecipient });
       const sender = store.user(order.senderPhone);
-      const r = store.recipients.get(order.recipientId)!;
+      const r = store.recipients.get(order.recipientId);
+      if (!r) return;
       await reply(sender, { text: ka.confirmedSender(r.name), buttons: [{ id: "btn_repeat", title: "იგივე" }] });
       return;
     }

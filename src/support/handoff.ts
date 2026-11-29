@@ -36,8 +36,10 @@ export function endHandoff(user: User) {
  * Reads an operator's message. "+995599123456 გამარჯობა…" → reply to that customer;
  * "/end +995599123456" → give that chat back to the bot. Anything else → null (operator gets usage help).
  */
-export function parseOperatorCommand(text: string): { kind: "reply"; to: string; text: string } | { kind: "end"; to: string } | null {
+export function parseOperatorCommand(text: string): { kind: "reply"; to: string; text: string } | { kind: "end" | "join"; to: string } | null {
   const t = text.trim();
+  const join = t.match(/^\/(?:join|take)\s+\+?(\d{8,15})\s*$/i);
+  if (join) return { kind: "join", to: `+${join[1]}` };
   const end = t.match(/^\/(?:end|bot|დასრულება)\s+\+?(\d{8,15})\s*$/i);
   if (end) return { kind: "end", to: `+${end[1]}` };
   const rep = t.match(/^\+?(\d{8,15})[\s:,-]+([\s\S]+)$/);

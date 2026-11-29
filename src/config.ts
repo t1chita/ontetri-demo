@@ -58,6 +58,8 @@ export const config = {
   claudeModel: process.env.CLAUDE_MODEL || "claude-opus-5-5",
   groqKey: process.env.GROQ_API_KEY || "",
   groqModel: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+  /** Separate production model, used only after confirmed Groq rate-limit rejections. Empty disables it. */
+  groqFallbackModel: process.env.GROQ_FALLBACK_MODEL ?? "openai/gpt-oss-20b",
   llmProvider: pickProvider(process.env.LLM_PROVIDER, process.env.GROQ_API_KEY, process.env.ANTHROPIC_API_KEY),
   solanaMode: (process.env.SOLANA_MODE === "devnet" ? "devnet" : "simulated") as "devnet" | "simulated",
   solanaRpcUrl: process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
