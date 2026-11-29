@@ -103,6 +103,22 @@ export async function handleIncoming(from: string, text: string, profileName?: s
     store.save();
     return;
   }
+  // An amount heard in a voice note is used only after the customer taps "correct"; any other message drops it.
+  const pendingVoice = user.pendingVoiceAmount;
+  user.pendingVoiceAmount = undefined;
+  if (text === "btn_voice_amount_yes" || text === "btn_voice_amount_no") {
+    user.lastSeenAt = new Date().toISOString();
+    user.history.push({ role: "user", text: text === "btn_voice_amount_yes" ? "სწორია" : "არასწორია" });
+    if (text === "btn_voice_amount_yes" && pendingVoice && Date.now() - Date.parse(pendingVoice.at) < DRAFT_TTL_MS) {
+      const stepBefore = user.step;
+      await handleSender(user, pendingVoice.intent);
+      if (stepBefore === "idle" && user.step !== "idle") quality.track("transfer_started");
+    } else {
+      await reply(user, { text: ka.voiceAmountType });
+    }
+    store.save();
+    return;
+  }
   // An unconfirmed draft expires after 30 minutes of silence, so an old half-finished transfer never resurfaces.
   const now = Date.now();
   if (user.step !== "idle" && user.lastSeenAt && now - Date.parse(user.lastSeenAt) > DRAFT_TTL_MS) {
@@ -117,6 +133,20 @@ export async function handleIncoming(from: string, text: string, profileName?: s
   console.log(`[${engine}] ${from}: ${JSON.stringify(text)} ->`, intent.intent, compact(intent));
   quality.track("message");
   quality.track(`engine:${engine}`);
+
+  // A spoken amount never goes straight into the transfer: similar-sounding numbers get misheard, so the customer confirms it first.
+  if (opts.voice && (intent.amount_eur || intent.amount_gel)) {
+    user.pendingVoiceAmount = { intent, at: new Date().toISOString() };
+    await reply(user, {
+      text: ka.voiceAmountCheck(intent.amount_gel ? formatGel(toCents(intent.amount_gel)) : formatEur(toCents(intent.amount_eur!))),
+      buttons: [
+        { id: "btn_voice_amount_yes", title: "სწორია" },
+        { id: "btn_voice_amount_no", title: "არასწორია" },
+      ],
+    });
+    store.save();
+    return;
+  }
 
   // A spoken "yes" never confirms a price: the customer taps the button, so a misheard word can't start a payment.
   if (opts.voice && intent.intent === "confirm" && user.step === "awaiting_confirm") {

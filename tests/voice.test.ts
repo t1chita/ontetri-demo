@@ -5,7 +5,7 @@ import { store } from "../src/state.js";
 import { bus } from "../src/channels/bus.js";
 import { handleIncoming } from "../src/conversation.js";
 import { buildPayload, fetchWhatsAppMedia, parseWebhook } from "../src/channels/whatsapp.js";
-import { transcribe, transcriptFromBody } from "../src/agent/transcribe.js";
+import { transcribe, transcriptFromBody, transcriptFromScribe } from "../src/agent/transcribe.js";
 import { handleIncomingVoice } from "../src/support/voice.js";
 import { inHandoff } from "../src/support/handoff.js";
 import { quality } from "../src/support/metrics.js";
@@ -45,6 +45,20 @@ describe("how sure the transcriber was", () => {
     expect(transcriptFromBody({ text: "რაღაც", segments: [{ avg_logprob: -1.6, no_speech_prob: 0.1 }] }).confident).toBe(false);
     expect(transcriptFromBody({ text: "  " }).confident).toBe(false);
   });
+  it("reads the preferred transcriber's answer and its confidence", () => {
+    expect(transcriptFromScribe({ text: "70 ევრო ანას", language_probability: 0.98, words: [{ type: "word", logprob: -0.1 }, { type: "spacing" }] })).toEqual({ text: "70 ევრო ანას", confident: true });
+    expect(transcriptFromScribe({ text: "რაღაც", language_probability: 0.99, words: [{ type: "word", logprob: -2.4 }] }).confident).toBe(false);
+    expect(transcriptFromScribe({ text: "" }).confident).toBe(false);
+  });
+  it("falls back to the second transcriber only when the first one fails", async () => {
+    const down = async () => { throw new Error("HTTP 500"); };
+    const backup = vi.fn(async () => ({ text: "70 ევრო", confident: true }));
+    expect(await transcribe(Buffer.from("x"), "audio/ogg", [down, backup])).toEqual({ text: "70 ევრო", confident: true });
+    const unsure = async () => ({ text: "რაღაც", confident: false });
+    backup.mockClear();
+    expect((await transcribe(Buffer.from("x"), "audio/ogg", [unsure, backup]))!.confident).toBe(false);
+    expect(backup).not.toHaveBeenCalled();
+  });
   it("returns nothing instead of guessing when transcription fails or is not set up", async () => {
     expect(await transcribe(Buffer.from("x"), "audio/ogg", async () => { throw new Error("HTTP 429"); })).toBeNull();
     expect(await transcribe(Buffer.from("x"), "audio/ogg")).toBeNull(); // no Groq key in tests
@@ -55,6 +69,7 @@ describe("a voice note in the chat", () => {
   it("shows what was heard and continues like a typed message", async () => {
     await handleIncomingVoice(NANA, note, "ნანა", hearing("300 ევრო ანას"));
     expect(to(NANA)[0]!.text).toBe(ka.voiceHeard("300 ევრო ანას"));
+    await handleIncoming(NANA, "btn_voice_amount_yes");
     expect(store.user(NANA).draft.amountCents).toBe(30000);
     expect(store.user(NANA).step).toBe("need_recipient_phone");
   });
@@ -81,6 +96,30 @@ describe("a voice note in the chat", () => {
     expect(to(NANA).at(-1)!.text).toBe(ka.voiceConfirmTap);
     await handleIncoming(NANA, "btn_confirm");
     expect(store.orders.size).toBe(1);
+  });
+  it("uses a spoken amount only after the customer confirms it with the button", async () => {
+    await handleIncomingVoice(NANA, note, undefined, hearing("ოცდაათი ევრო ანას")); // said 70, heard 30
+    expect(to(NANA).at(-1)!.text).toBe(ka.voiceAmountCheck("€30.00"));
+    expect(store.user(NANA).draft.amountCents).toBeUndefined();
+    expect(store.user(NANA).step).toBe("idle");
+    await handleIncoming(NANA, "btn_voice_amount_no");
+    expect(to(NANA).at(-1)!.text).toBe(ka.voiceAmountType);
+    expect(store.user(NANA).draft.amountCents).toBeUndefined();
+    await handleIncoming(NANA, "70 ევრო ანას");
+    expect(store.user(NANA).draft.amountCents).toBe(7000);
+  });
+  it("does not let a misheard spoken correction change the amount already in the transfer", async () => {
+    await handleIncoming(NANA, "70 ევრო ანას");
+    await handleIncomingVoice(NANA, note, undefined, hearing("ორმოცდაათი ევრო"));
+    expect(store.user(NANA).draft.amountCents).toBe(7000);
+    await handleIncoming(NANA, "btn_voice_amount_yes");
+    expect(store.user(NANA).draft.amountCents).toBe(5000);
+  });
+  it("drops an unconfirmed spoken amount when the customer writes something else", async () => {
+    await handleIncomingVoice(NANA, note, undefined, hearing("ოცდაათი ევრო ანას"));
+    await handleIncoming(NANA, "გამარჯობა");
+    await handleIncoming(NANA, "btn_voice_amount_yes");
+    expect(store.user(NANA).draft.amountCents).toBeUndefined();
   });
   it("masks a card number that was read out loud", async () => {
     await handleIncomingVoice(NANA, note, undefined, hearing("ჩემი ბარათია 4242 4242 4242 4242"));

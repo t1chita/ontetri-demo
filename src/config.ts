@@ -64,7 +64,10 @@ export const config = {
   groqVisionModel: process.env.GROQ_VISION_MODEL ?? "meta-llama/llama-4-scout-17b-16e-instruct",
   /** Largest photo the bot downloads and reads. */
   maxImageBytes: num("MAX_IMAGE_BYTES", 5_000_000),
-  /** Turns voice notes into text (Groq speech-to-text). Empty disables it: the bot then asks the customer to type. */
+  /** Preferred voice-note transcriber (ElevenLabs Scribe, far more accurate for Georgian than Whisper). Without a key Groq is used. */
+  elevenLabsKey: process.env.ELEVENLABS_API_KEY ?? "",
+  elevenLabsSttModel: process.env.ELEVENLABS_STT_MODEL ?? "scribe_v3",
+  /** Turns voice notes into text (Groq speech-to-text). Used when ElevenLabs is not set up or fails. Empty disables it. */
   groqTranscribeModel: process.env.GROQ_TRANSCRIBE_MODEL ?? "whisper-large-v3",
   /** Language hint for voice notes (ISO code). Empty lets the model detect the language. */
   transcribeLanguage: process.env.TRANSCRIBE_LANGUAGE ?? "ka",

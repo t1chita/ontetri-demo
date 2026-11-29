@@ -6,6 +6,7 @@ import { Order } from "./order.js";
 import { Ledger, LedgerEntry } from "./ledger.js";
 import type { OutMessage } from "../channels/types.js";
 import { Quote } from "./fees.js";
+import type { Intent } from "../agent/intent.js";
 
 export interface Recipient {
   id: string;
@@ -56,6 +57,8 @@ export interface User {
   recipientTemplateAt?: string;
   /** A recipient name read from a photo, waiting for the customer's yes/no. Never used before they confirm. */
   pendingImageName?: { name: string; at: string };
+  /** What a voice note asked for, amount included, waiting for the customer to confirm the amount with a button. */
+  pendingVoiceAmount?: { intent: Intent; at: string };
   /** The customer's latest photo (WhatsApp media id + safe summary), passed to the operator on hand-off. Never set for card photos. */
   lastImage?: { mediaId: string; summary: string; at: string };
 }
