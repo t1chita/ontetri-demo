@@ -88,6 +88,8 @@ export const config = {
     verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || "",
     /** Meta app secret (App settings → Basic). When set, webhook calls without a valid signature are refused. */
     appSecret: process.env.WHATSAPP_APP_SECRET || "",
+    /** Messages one phone may send per minute before the bot pauses replies to it. */
+    perMinuteLimit: num("WHATSAPP_PER_MINUTE_LIMIT", 20),
     /** The bot's number for "back to WhatsApp" links, digits only (wa.me format). */
     displayNumber: (process.env.WHATSAPP_DISPLAY_NUMBER || "15551504423").replace(/\D/g, ""),
   },

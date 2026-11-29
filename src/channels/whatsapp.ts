@@ -99,20 +99,43 @@ export async function reengage(phone: string) {
 }
 
 /** Pulls (from, text, id) out of a WhatsApp webhook body. Button taps return the button id; `id` is Meta's message id. */
-export function parseWebhook(body: any): { from: string; text: string; id?: string }[] {
-  const out: { from: string; text: string; id?: string }[] = [];
+export interface IncomingWhatsApp {
+  from: string;
+  text: string;
+  id?: string;
+  /** False for photos, voice notes, stickers, locations…: the bot can only read text and button taps. */
+  readable: boolean;
+}
+
+export function parseWebhook(body: any): IncomingWhatsApp[] {
+  const out: IncomingWhatsApp[] = [];
   for (const entry of body?.entry ?? []) {
     for (const change of entry.changes ?? []) {
       for (const m of change.value?.messages ?? []) {
         const from = `+${m.from}`;
         const id: string | undefined = typeof m.id === "string" ? m.id : undefined;
-        if (m.type === "text") out.push({ from, text: m.text.body, id });
+        if (m.type === "text") out.push({ from, text: m.text.body, id, readable: true });
         else if (m.type === "interactive" && m.interactive?.button_reply)
-          out.push({ from, text: m.interactive.button_reply.id, id });
-        else if (m.type === "button") out.push({ from, text: m.button.payload ?? m.button.text, id });
-        else out.push({ from, text: `[${m.type}]`, id });
+          out.push({ from, text: m.interactive.button_reply.id, id, readable: true });
+        else if (m.type === "button") out.push({ from, text: m.button.payload ?? m.button.text, id, readable: true });
+        else out.push({ from, text: `[${m.type}]`, id, readable: false });
       }
     }
   }
   return out;
+}
+
+/**
+ * Marks the person's message as read (blue ticks) and shows "typing…" until the bot replies (max ~25 s).
+ * Best effort: a failure here never blocks the reply.
+ */
+export async function markReadAndTyping(messageId: string, fetchImpl: typeof fetch = fetch) {
+  try {
+    await post(
+      { messaging_product: "whatsapp", status: "read", message_id: messageId, typing_indicator: { type: "text" } },
+      fetchImpl,
+    );
+  } catch (err) {
+    console.warn("typing indicator failed:", (err as Error).message);
+  }
 }

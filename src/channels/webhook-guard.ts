@@ -39,3 +39,22 @@ export function runInOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
   }).catch(() => undefined);
   return next;
 }
+
+const windows = new Map<string, number[]>();
+
+/**
+ * Sliding one-minute limit per phone, so one number can't flood the bot (and the AI bill).
+ * Returns "ok", "limited" for the first blocked message in a burst (warn the person once), or "silent" after that.
+ */
+export function checkRate(phone: string, perMinute: number, now = Date.now()): "ok" | "limited" | "silent" {
+  const recent = (windows.get(phone) ?? []).filter((t) => now - t < 60_000);
+  if (recent.length >= perMinute) {
+    const warned = recent.length > perMinute;
+    recent.push(now); // count blocked messages too, so the warning goes out only once per burst
+    windows.set(phone, recent);
+    return warned ? "silent" : "limited";
+  }
+  recent.push(now);
+  windows.set(phone, recent);
+  return "ok";
+}
