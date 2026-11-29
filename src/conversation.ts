@@ -68,7 +68,12 @@ export async function handleIncoming(from: string, text: string, profileName?: s
 
   // Messages from a recipient (someone who was added by a sender).
   const asRecipient = store.recipientByPhone(from);
-  if (asRecipient.length && store.recipientsOf(from).length === 0 && user.step === "idle") {
+  if (
+    asRecipient.length &&
+    store.recipientsOf(from).length === 0 &&
+    user.step === "idle" &&
+    !startsOwnTransfer(text, intent, asRecipient)
+  ) {
     await handleRecipient(from, asRecipient, intent);
     store.save();
     return;
@@ -76,6 +81,20 @@ export async function handleIncoming(from: string, text: string, profileName?: s
 
   await handleSender(user, intent);
   store.save();
+}
+
+/**
+ * Someone who once received money can also send money. A restart word ("ახალი"), a transfer request
+ * ("300 ევრო ანას", "იგივე") or a greeting switches them to the sender flow; only "received"/help-style
+ * messages stay in the recipient flow. A greeting stays there while their card is still missing,
+ * so they get the add-card link again.
+ */
+function startsOwnTransfer(text: string, intent: Intent, asRecipient: Recipient[]) {
+  if (RESTART_WORDS.includes(text.trim().toLowerCase())) return true;
+  if (intent.intent === "send_money" || intent.intent === "repeat_last") return true;
+  if (intent.amount_eur || intent.amount_gel) return true;
+  if (intent.intent === "greeting") return asRecipient.every((r) => r.payout);
+  return false;
 }
 
 /** Messages from the operator's own WhatsApp: "+995… text" answers a customer, "/end +995…" hands the chat back. */
